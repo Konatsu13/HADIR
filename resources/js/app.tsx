@@ -7,7 +7,7 @@ import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import PwaControls from '@/components/pwa-controls';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const appName = import.meta.env.VITE_APP_NAME || 'HADIR';
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
@@ -15,6 +15,8 @@ void createInertiaApp({
         switch (true) {
             case name === 'welcome':
             case name.startsWith('hadir/'):
+                return null;
+            case name === 'auth/login':
                 return null;
             case name.startsWith('auth/'):
                 return AuthLayout;

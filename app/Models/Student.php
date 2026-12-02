@@ -2,16 +2,19 @@
 
 namespace App\Models;
 
+use Database\Factories\StudentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['team_id', 'school_class_id', 'user_id', 'student_number', 'name', 'is_active'])]
+#[Fillable(['team_id', 'school_class_id', 'user_id', 'student_number', 'name', 'gender', 'is_active'])]
 class Student extends Model
 {
-    use SoftDeletes;
+    /** @use HasFactory<StudentFactory> */
+    use HasFactory, SoftDeletes;
 
     protected function casts(): array
     {

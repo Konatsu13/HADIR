@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\InitialPasswordController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Hadir\AttendanceReportController;
 use App\Http\Controllers\Hadir\AttendanceScanController;
@@ -7,6 +8,7 @@ use App\Http\Controllers\Hadir\AttendanceSessionController;
 use App\Http\Controllers\Hadir\PushSubscriptionController;
 use App\Http\Controllers\Hadir\SchoolClassController;
 use App\Http\Controllers\Hadir\StudentController;
+use App\Http\Controllers\Hadir\StudentHomeController;
 use App\Http\Controllers\Hadir\UserController;
 use App\Http\Controllers\Hadir\WorkspaceController;
 use App\Http\Controllers\Teams\TeamInvitationController;
@@ -55,6 +57,10 @@ Route::prefix('{current_team}')
     });
 
 Route::middleware(['auth'])->group(function () {
+    Route::get('password/first-login', [InitialPasswordController::class, 'edit'])->name('password.first-login.edit');
+    Route::put('password/first-login', [InitialPasswordController::class, 'update'])->name('password.first-login.update');
+    Route::get('hadir/student', StudentHomeController::class)->name('hadir.student.home');
+
     Route::post('invitations/{invitation}/accept', [TeamInvitationController::class, 'accept'])->name('invitations.accept');
     Route::delete('invitations/{invitation}', [TeamInvitationController::class, 'decline'])->name('invitations.decline');
 });
