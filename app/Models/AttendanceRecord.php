@@ -37,4 +37,9 @@ class AttendanceRecord extends Model
     {
         return $this->hasMany(AttendanceRecordEdit::class);
     }
+
+    public function appeals(): HasMany
+    {
+        return $this->hasMany(AttendanceAppeal::class);
+    }
 }

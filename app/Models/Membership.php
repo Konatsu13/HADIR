@@ -19,7 +19,7 @@ use Illuminate\Support\Carbon;
  * @property-read Team $team
  * @property-read User $user
  */
-#[Fillable(['team_id', 'user_id', 'role', 'school_role'])]
+#[Fillable(['team_id', 'user_id', 'role', 'school_role', 'is_active'])]
 class Membership extends Pivot
 {
     /**
@@ -66,6 +66,7 @@ class Membership extends Pivot
         return [
             'role' => TeamRole::class,
             'school_role' => SchoolRole::class,
+            'is_active' => 'boolean',
         ];
     }
 }

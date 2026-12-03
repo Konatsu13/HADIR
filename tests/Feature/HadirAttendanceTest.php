@@ -245,3 +245,57 @@ test('only admins can create users and role changes cannot remove the final admi
         'school_role' => SchoolRole::Student->value,
     ])->assertForbidden();
 });
+
+test('admins and assigned teachers can open the HADIR workspace with active students', function () {
+    [$team, $admin] = createHadirSchool();
+    $teacher = addHadirMember($team, SchoolRole::Teacher);
+    $parent = addHadirMember($team, SchoolRole::Parent);
+
+    $assignedClass = createHadirClass($team, 'Kelas 9A');
+    $assignedClass->teachers()->attach($teacher->id);
+    $otherClass = createHadirClass($team, 'Kelas 9B');
+
+    $activeStudent = Student::query()->create([
+        'team_id' => $team->id,
+        'school_class_id' => $assignedClass->id,
+        'student_number' => '2409001',
+        'name' => 'Siswa Aktif',
+        'is_active' => true,
+    ]);
+    Student::query()->create([
+        'team_id' => $team->id,
+        'school_class_id' => $assignedClass->id,
+        'student_number' => '2409002',
+        'name' => 'Siswa Nonaktif',
+        'is_active' => false,
+    ]);
+    Student::query()->create([
+        'team_id' => $team->id,
+        'school_class_id' => $otherClass->id,
+        'student_number' => '2409003',
+        'name' => 'Siswa Kelas Lain',
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('hadir.workspace', ['current_team' => $team->slug]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('hadir/workspace')
+            ->has('students', 2)
+            ->where('students.0.id', $activeStudent->id),
+        );
+
+    $this->actingAs($teacher)
+        ->get(route('hadir.workspace', ['current_team' => $team->slug]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('hadir/workspace')
+            ->has('students', 1)
+            ->where('students.0.id', $activeStudent->id),
+        );
+
+    $this->actingAs($parent)
+        ->get(route('hadir.workspace', ['current_team' => $team->slug]))
+        ->assertForbidden();
+});

@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Enums\SchoolRole;
 use App\Http\Responses\LoginResponse;
 use App\Http\Responses\RegisterResponse;
 use App\Models\TeamInvitation;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
 use Laravel\Fortify\Contracts\RegisterResponse as RegisterResponseContract;
@@ -51,10 +53,25 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::authenticateUsing(function (Request $request): ?User {
             $identifier = trim((string) $request->input(Fortify::username(), ''));
             $password = (string) $request->input('password', '');
+            $audience = trim((string) $request->input('audience', 'general'));
 
-            $user = User::query()->where('email', $identifier)->first();
+            if ($audience === '') {
+                $audience = 'general';
+            }
 
-            if (! $user) {
+            if (! in_array($audience, ['student', 'parent', 'teacher', 'general'], true)) {
+                throw ValidationException::withMessages([
+                    Fortify::username() => 'Konteks portal login tidak valid.',
+                ]);
+            }
+
+            if ($identifier === '') {
+                return null;
+            }
+
+            $user = User::query()->where('email', mb_strtolower($identifier))->first();
+
+            if (! $user && in_array($audience, ['student', 'general'], true)) {
                 $matchingStudents = User::query()
                     ->whereHas('student', fn ($query) => $query
                         ->where('student_number', $identifier)
@@ -73,7 +90,37 @@ class FortifyServiceProvider extends ServiceProvider
                 return null;
             }
 
-            return Hash::check($password, $user->password) ? $user : null;
+            if (! Hash::check($password, $user->password)) {
+                return null;
+            }
+
+            $role = $user->resolveSchoolRole();
+
+            if ($role === null && $user->teamMemberships()->whereNotNull('school_role')->where('is_active', false)->exists()) {
+                throw ValidationException::withMessages([
+                    Fortify::username() => 'Akun Anda sedang dinonaktifkan oleh Admin sekolah.',
+                ]);
+            }
+
+            if ($audience === 'student' && $role !== SchoolRole::Student) {
+                throw ValidationException::withMessages([
+                    Fortify::username() => 'Akun ini tidak terdaftar sebagai Murid. Gunakan portal login yang sesuai.',
+                ]);
+            }
+
+            if ($audience === 'parent' && $role !== SchoolRole::Parent) {
+                throw ValidationException::withMessages([
+                    Fortify::username() => 'Akun ini tidak terdaftar sebagai Orang Tua/Wali. Gunakan portal login yang sesuai.',
+                ]);
+            }
+
+            if ($audience === 'teacher' && ! in_array($role, [SchoolRole::Admin, SchoolRole::Teacher], true)) {
+                throw ValidationException::withMessages([
+                    Fortify::username() => 'Akun ini tidak memiliki akses portal Guru/Admin. Gunakan portal login yang sesuai.',
+                ]);
+            }
+
+            return $user;
         });
     }
 

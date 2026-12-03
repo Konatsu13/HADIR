@@ -1,7 +1,14 @@
-import { Head } from '@inertiajs/react';
-import { Camera, CameraOff, LoaderCircle, QrCode } from 'lucide-react';
+import { Head, Link } from '@inertiajs/react';
+import {
+    ArrowLeft,
+    Camera,
+    CameraOff,
+    LoaderCircle,
+    QrCode,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 type Props = { team: { name: string; slug: string } };
 type BarcodeResult = { rawValue: string };
@@ -56,6 +63,12 @@ export default function AttendanceScanPage({ team }: Props) {
             const payload = (await response.json().catch(() => ({}))) as {
                 message?: string;
                 errors?: Record<string, string[]>;
+                data?: {
+                    session_type_label?: string;
+                    class_name?: string;
+                    subject_name?: string | null;
+                    late_minutes?: number;
+                };
             };
             if (!response.ok) {
                 throw new Error(
@@ -65,7 +78,12 @@ export default function AttendanceScanPage({ team }: Props) {
                 );
             }
 
-            setMessage(payload.message ?? 'Presensi berhasil tercatat.');
+            const detail = payload.data
+                ? ` (${payload.data.session_type_label ?? 'Sesi'} · ${payload.data.class_name ?? ''}${payload.data.late_minutes ? ` · Terlambat ${payload.data.late_minutes} mnt` : ''})`
+                : '';
+            setMessage(
+                (payload.message ?? 'Presensi berhasil tercatat.') + detail,
+            );
             window.history.replaceState(null, '', window.location.pathname);
         } catch (error) {
             scannedRef.current = false;
@@ -171,9 +189,20 @@ export default function AttendanceScanPage({ team }: Props) {
             <Head title="Scan presensi" />
             <main className="grid min-h-screen place-items-center bg-[#f8f8fd] p-4 text-[#1b1b23]">
                 <section className="w-full max-w-md rounded-3xl border border-[#f0eff6] bg-white p-6 shadow-sm sm:p-8">
-                    <a className="text-sm font-bold text-[#0084ff]" href="/">
-                        HADIR
-                    </a>
+                    <div className="flex items-center justify-between gap-2">
+                        <a
+                            className="text-sm font-bold text-[#0084ff]"
+                            href="/"
+                        >
+                            HADIR
+                        </a>
+                        <Link
+                            href="/hadir/student"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-[#0084ff] hover:underline"
+                        >
+                            <ArrowLeft className="size-3.5" /> Portal Murid
+                        </Link>
+                    </div>
                     <h1 className="mt-4 text-2xl font-bold">
                         Presensi {team.name}
                     </h1>
@@ -221,6 +250,31 @@ export default function AttendanceScanPage({ team }: Props) {
                             </Button>
                         )}
                     </div>
+                    <form
+                        className="mt-4 flex gap-2"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            scannedRef.current = false;
+                            const raw = token.trim();
+                            const hashIdx = raw.indexOf('#');
+                            const extracted =
+                                hashIdx >= 0 ? raw.slice(hashIdx + 1) : raw;
+                            void submitToken(extracted);
+                        }}
+                    >
+                        <Input
+                            placeholder="Atau tempel URL / token QR..."
+                            value={token}
+                            onChange={(e) => setToken(e.target.value)}
+                        />
+                        <Button
+                            type="submit"
+                            variant="outline"
+                            disabled={busy || !token.trim()}
+                        >
+                            Kirim
+                        </Button>
+                    </form>
                     <p className="mt-5 rounded-xl bg-[#e8f7ff] p-3 text-sm text-[#0066c5]">
                         Fitur Pengenalan Wajah Akan Segera Hadir
                     </p>

@@ -27,7 +27,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
-        RateLimiter::for('hadir-ai', fn (Request $request) => Limit::perMinute(5)->by((string) $request->user()?->id));
+        RateLimiter::for('hadir-ai', fn (Request $request) => Limit::perMinute(15)->by((string) $request->user()?->id));
     }
 
     /**

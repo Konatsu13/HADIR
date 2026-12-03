@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -65,12 +67,82 @@ class User extends Authenticatable
 
         return $this->teamMemberships()
             ->where('team_id', $teamId)
+            ->where('is_active', true)
             ->first()
             ?->school_role;
+    }
+
+    public function resolveSchoolRole(?Team $team = null): ?SchoolRole
+    {
+        if ($team !== null) {
+            $role = $this->schoolRole($team);
+
+            if ($role !== null) {
+                return $role;
+            }
+
+            return $this->student()
+                ->where('team_id', $team->id)
+                ->where('is_active', true)
+                ->exists()
+                ? SchoolRole::Student
+                : null;
+        }
+
+        $role = $this->schoolRole();
+
+        if ($role !== null) {
+            return $role;
+        }
+
+        if ($this->student()->where('is_active', true)->exists()) {
+            return SchoolRole::Student;
+        }
+
+        return $this->teamMemberships()
+            ->whereNotNull('school_role')
+            ->where('is_active', true)
+            ->first()
+            ?->school_role;
+    }
+
+    public function resolveSchoolTeam(): ?Team
+    {
+        if ($this->current_team_id !== null) {
+            $current = $this->currentTeam()->first();
+            if ($current !== null && $this->schoolRole($current) !== null) {
+                return $current;
+            }
+        }
+
+        $membership = $this->teamMemberships()
+            ->with('team')
+            ->whereNotNull('school_role')
+            ->where('is_active', true)
+            ->first();
+
+        return $membership?->team ?? $this->currentTeam()->first() ?? $this->personalTeam() ?? $this->teams()->first();
     }
 
     public function student(): HasOne
     {
         return $this->hasOne(Student::class);
+    }
+
+    public function parentStudentLinks(): HasMany
+    {
+        return $this->hasMany(ParentStudent::class, 'parent_user_id');
+    }
+
+    public function children(): BelongsToMany
+    {
+        return $this->belongsToMany(Student::class, 'parent_students', 'parent_user_id', 'student_id')
+            ->withPivot(['id', 'team_id', 'relationship', 'is_primary', 'is_active'])
+            ->withTimestamps();
+    }
+
+    public function hadirNotifications(): HasMany
+    {
+        return $this->hasMany(HadirNotification::class);
     }
 }

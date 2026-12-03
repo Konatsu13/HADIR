@@ -1,302 +1,389 @@
 import { Head, Link } from '@inertiajs/react';
-import {
-    ArrowLeft,
-    ArrowRight,
-    BookOpenCheck,
-    CalendarCheck2,
-    GraduationCap,
-    HeartHandshake,
-    LogIn,
-    ShieldCheck,
-    type LucideIcon,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, LogIn } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { login } from '@/routes';
 
-type PortalRole = 'student' | 'parent' | 'teacher';
-type PortalScreen = 'welcome' | 'student-role' | 'login';
+type AccountType = 'student' | 'teacher';
+type StudentType = 'student' | 'parent';
+type PortalScreen = 'welcome' | 'account-type' | 'student-type';
 
 type Props = {
     currentTeamSlug?: string;
 };
 
-const roleLabels: Record<PortalRole, string> = {
-    student: 'Murid',
-    parent: 'Orang Tua/Wali',
-    teacher: 'Guru dan Admin',
-};
+const accountOptions: {
+    description: string;
+    imageAsset: string;
+    imageAlt: string;
+    title: string;
+    value: AccountType;
+}[] = [
+    {
+        description:
+            'Akses absensi, jadwal kelas, dan informasi belajar siswa.',
+        imageAsset: '/images/hadir-login-siswa.png',
+        imageAlt: 'Ilustrasi siswa',
+        title: 'Login sebagai Siswa',
+        value: 'student',
+    },
+    {
+        description:
+            'Akses portal sekolah menggunakan akun yang diberikan sekolah.',
+        imageAsset: '/images/hadir-login-guru.png',
+        imageAlt: 'Ilustrasi guru',
+        title: 'Login sebagai Guru',
+        value: 'teacher',
+    },
+];
+
+const studentOptions: {
+    description: string;
+    imageAsset: string;
+    imageAlt: string;
+    title: string;
+    value: StudentType;
+}[] = [
+    {
+        description: 'Pantau kehadiran dan informasi belajar menggunakan NIS.',
+        imageAsset: '/images/hadir-login-siswa.png',
+        imageAlt: 'Ilustrasi murid',
+        title: 'Murid',
+        value: 'student',
+    },
+    {
+        description:
+            'Pantau kehadiran dan aktivitas belajar anak melalui akun sekolah.',
+        imageAsset: '/images/hadir-login-orang-tua.png',
+        imageAlt: 'Ilustrasi orang tua',
+        title: 'Orang Tua/Wali',
+        value: 'parent',
+    },
+];
 
 export default function HadirPortalExperience({ currentTeamSlug }: Props) {
     const [screen, setScreen] = useState<PortalScreen>('welcome');
-    const [role, setRole] = useState<PortalRole>('student');
+    const [accountType, setAccountType] = useState<AccountType | null>(
+        'student',
+    );
+    const [studentType, setStudentType] = useState<StudentType | null>(
+        'student',
+    );
 
-    function openStudentRole(nextRole: 'student' | 'parent'): void {
-        setRole(nextRole);
-        setScreen('login');
-    }
-
-    function openTeacherPortal(): void {
-        setRole('teacher');
-        setScreen('login');
+    function continueFromAccountType(): void {
+        if (accountType === 'student') {
+            setStudentType('student');
+            setScreen('student-type');
+        }
     }
 
     return (
         <>
             <Head title="HADIR · Portal sekolah" />
-            <main className="min-h-screen bg-[#f5faff] text-slate-900">
-                <div className="mx-auto flex min-h-screen max-w-7xl flex-col px-4 py-5 sm:px-7 lg:px-10">
-                    <header className="flex items-center justify-between gap-3">
-                        <Link
-                            href="/"
-                            className="inline-flex items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#087fe8]"
-                        >
-                            <span className="flex size-10 items-center justify-center rounded-xl bg-[#087fe8] text-white shadow-sm">
-                                <CalendarCheck2 className="size-5" />
-                            </span>
-                            <span className="text-lg font-bold tracking-tight text-[#087fe8]">
-                                HadirKu
-                            </span>
-                        </Link>
-                        {currentTeamSlug && (
+            {screen === 'welcome' ? (
+                <main className="relative flex min-h-svh flex-col overflow-hidden bg-white px-5 py-6 text-slate-900 sm:px-8 sm:py-8 lg:px-14">
+                    <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -top-32 -right-32 size-[25rem] rounded-full bg-[#e8f6ff]"
+                    />
+                    <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -bottom-28 -left-28 size-[22rem] rounded-full bg-[#e8f6ff]"
+                    />
+
+                    <header className="relative z-10 mx-auto flex w-full max-w-[1440px] items-center justify-between">
+                        <Brand />
+                        {currentTeamSlug ? (
                             <Button
                                 asChild
                                 variant="outline"
-                                className="rounded-xl"
+                                className="h-9 rounded-full border-[#d9edff] bg-white/80 px-4 text-xs text-[#087fe8] hover:bg-[#e8f6ff]"
                             >
                                 <Link
-                                    href={
-                                        '/' +
-                                        encodeURIComponent(currentTeamSlug) +
-                                        '/hadir'
-                                    }
+                                    href={`/${encodeURIComponent(currentTeamSlug)}/hadir`}
                                 >
                                     Buka workspace
-                                    <ArrowRight className="ml-2 size-4" />
+                                    <ArrowRight className="ml-2 size-3.5" />
                                 </Link>
                             </Button>
+                        ) : (
+                            <span className="rounded-full bg-[#e8f6ff] px-4 py-2 text-xs font-medium text-[#087fe8]">
+                                Platform Sekolah Digital
+                            </span>
                         )}
                     </header>
 
-                    {screen === 'welcome' && (
-                        <section className="grid flex-1 content-center gap-10 py-12 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-16">
-                            <div>
-                                <span className="inline-flex rounded-full bg-[#e5f4ff] px-3 py-1.5 text-xs font-semibold text-[#087fe8]">
-                                    Platform sekolah digital
+                    <section className="relative z-10 mx-auto grid w-full max-w-[1280px] flex-1 items-center gap-10 py-12 lg:grid-cols-2 lg:gap-16">
+                        <div className="order-2 max-w-[520px] lg:order-1">
+                            <h1 className="max-w-[530px] text-3xl leading-tight font-bold tracking-tight text-[#087fe8] sm:text-4xl">
+                                <span className="block">
+                                    Absensi Cerdas &amp;
                                 </span>
-                                <h1 className="mt-5 max-w-2xl text-4xl leading-tight font-bold tracking-tight sm:text-5xl lg:text-6xl">
-                                    Absensi cerdas dan pemantauan aktivitas
-                                    siswa
-                                </h1>
-                                <p className="mt-5 max-w-xl text-base leading-7 text-slate-600 sm:text-lg">
-                                    Catat kehadiran harian dan pantau informasi
-                                    sekolah melalui satu portal yang mudah
-                                    digunakan.
-                                </p>
-                                <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                                    <Button
-                                        className="h-12 rounded-xl bg-[#087fe8] px-6 hover:bg-[#066dca]"
-                                        onClick={() =>
-                                            setScreen('student-role')
-                                        }
-                                    >
-                                        Pilih portal
-                                        <ArrowRight className="ml-2 size-4" />
-                                    </Button>
-                                    <Button
-                                        asChild
-                                        variant="outline"
-                                        className="h-12 rounded-xl px-6"
-                                    >
-                                        <Link href={login()}>
-                                            Masuk langsung
-                                            <LogIn className="ml-2 size-4" />
-                                        </Link>
-                                    </Button>
-                                </div>
-                            </div>
-
-                            <div className="rounded-[2rem] border border-[#d9edff] bg-[#e9f6ff] p-5 sm:p-8">
-                                <div className="flex min-h-[280px] flex-col justify-between rounded-[1.5rem] bg-white p-6 shadow-sm sm:min-h-[340px] sm:p-8">
-                                    <div className="flex items-center justify-between">
-                                        <span className="flex size-12 items-center justify-center rounded-2xl bg-[#e9f6ff] text-[#087fe8]">
-                                            <BookOpenCheck className="size-6" />
-                                        </span>
-                                        <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-                                            Portal sekolah
-                                        </span>
-                                    </div>
-                                    <div>
-                                        <p className="text-2xl font-bold tracking-tight sm:text-3xl">
-                                            Satu ruang untuk hadir dan belajar
-                                        </p>
-                                        <p className="mt-3 max-w-md text-sm leading-6 text-slate-500 sm:text-base">
-                                            Akses akun sekolah sesuai peran.
-                                            Informasi kehadiran tampil setelah
-                                            tersedia pada akun Anda.
-                                        </p>
-                                    </div>
-                                    <div className="flex items-center gap-3 border-t border-slate-100 pt-5 text-sm text-slate-500">
-                                        <ShieldCheck className="size-4 text-[#087fe8]" />
-                                        Akun dikelola oleh sekolah
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-                    )}
-
-                    {screen === 'student-role' && (
-                        <section className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center py-12">
-                            <button
-                                type="button"
-                                onClick={() => setScreen('welcome')}
-                                className="mb-8 inline-flex w-fit items-center gap-2 text-sm font-semibold text-[#087fe8] hover:underline"
-                            >
-                                <ArrowLeft className="size-4" /> Kembali
-                            </button>
-                            <p className="text-sm font-semibold text-[#087fe8]">
-                                PORTAL SISWA
-                            </p>
-                            <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-                                Pilih jenis akun
+                                <span className="block">
+                                    Monitoring Aktivitas Siswa
+                                </span>
                             </h1>
-                            <p className="mt-3 max-w-xl text-sm leading-6 text-slate-600 sm:text-base">
-                                Pilih akses yang sesuai. Akun masuk disiapkan
-                                oleh Admin sekolah.
+                            <p className="mt-4 max-w-[520px] text-sm leading-6 text-slate-600">
+                                Catat kehadiran harian, pantau jadwal pelajaran,
+                                serta evaluasi rekap kedisiplinan siswa secara
+                                real-time untuk siswa dan orang tua.
                             </p>
-                            <div className="mt-8 grid gap-4 sm:grid-cols-2">
-                                <RoleCard
-                                    icon={GraduationCap}
-                                    title="Murid"
-                                    description="Akses kehadiran dan informasi belajar menggunakan NIS."
-                                    onClick={() => openStudentRole('student')}
-                                />
-                                <RoleCard
-                                    icon={HeartHandshake}
-                                    title="Orang Tua/Wali"
-                                    description="Masuk menggunakan email akun sekolah. ID wali belum diaktifkan."
-                                    onClick={() => openStudentRole('parent')}
-                                />
-                            </div>
-                            <button
-                                type="button"
-                                onClick={openTeacherPortal}
-                                className="mt-6 text-left text-sm font-semibold text-[#087fe8] hover:underline"
-                            >
-                                Masuk sebagai Guru atau Admin
-                            </button>
-                        </section>
-                    )}
-
-                    {screen === 'login' && (
-                        <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center py-12">
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setScreen(
-                                        role === 'teacher'
-                                            ? 'welcome'
-                                            : 'student-role',
-                                    )
-                                }
-                                className="mb-8 inline-flex w-fit items-center gap-2 text-sm font-semibold text-[#087fe8] hover:underline"
-                            >
-                                <ArrowLeft className="size-4" /> Kembali
-                            </button>
-                            <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9">
-                                <p className="text-xs font-semibold tracking-[0.16em] text-[#087fe8] uppercase">
-                                    {role === 'teacher'
-                                        ? 'PORTAL SEKOLAH'
-                                        : 'PORTAL SISWA'}
-                                </p>
-                                <h1 className="mt-2 text-3xl font-bold tracking-tight">
-                                    Masuk sebagai {roleLabels[role]}
-                                </h1>
-                                <p className="mt-3 text-sm leading-6 text-slate-600">
-                                    {role === 'student'
-                                        ? 'Gunakan NIS dan sandi akun sekolah pada halaman masuk.'
-                                        : role === 'parent'
-                                          ? 'Gunakan email akun sekolah pada halaman masuk. Login dengan ID wali belum tersedia.'
-                                          : 'Guru dan Admin masuk menggunakan email akun sekolah.'}
-                                </p>
+                            <div className="mt-6 flex flex-wrap items-center gap-3">
+                                <Button
+                                    className="h-11 rounded-full bg-[#087fe8] px-6 text-sm text-white hover:bg-[#066dca]"
+                                    onClick={() => setScreen('account-type')}
+                                >
+                                    Mulai Sekarang
+                                    <ArrowRight className="ml-2 size-4" />
+                                </Button>
                                 <Button
                                     asChild
-                                    className="mt-7 h-12 w-full rounded-xl bg-[#087fe8] hover:bg-[#066dca]"
+                                    variant="secondary"
+                                    className="h-11 rounded-full bg-[#e8f6ff] px-6 text-sm text-slate-800 hover:bg-[#d9efff]"
                                 >
                                     <Link href={login()}>
-                                        Lanjut ke halaman masuk
+                                        Masuk Langsung
                                         <LogIn className="ml-2 size-4" />
                                     </Link>
                                 </Button>
-                                {role === 'teacher' && currentTeamSlug && (
-                                    <Button
-                                        asChild
-                                        variant="outline"
-                                        className="mt-3 h-12 w-full rounded-xl"
-                                    >
-                                        <Link
-                                            href={
-                                                '/' +
-                                                encodeURIComponent(
-                                                    currentTeamSlug,
-                                                ) +
-                                                '/hadir'
-                                            }
-                                        >
-                                            Buka workspace sekolah
-                                            <ArrowRight className="ml-2 size-4" />
-                                        </Link>
-                                    </Button>
-                                )}
-                                {role !== 'teacher' && (
-                                    <p className="mt-5 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900">
-                                        {role === 'student'
-                                            ? 'Gunakan NIS dan sandi sementara dari Admin. Anda akan diminta mengganti sandi saat masuk pertama kali.'
-                                            : 'Akun Orang Tua/Wali belum disediakan. Hubungi Admin sekolah untuk meminta akses.'}
-                                    </p>
-                                )}
                             </div>
-                        </section>
-                    )}
+                        </div>
 
-                    <footer className="mt-auto flex flex-col gap-2 border-t border-slate-200 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-                        <span>HADIR · Portal sekolah digital</span>
-                        <span>SMK Telkom Purwokerto</span>
+                        <div className="order-1 mx-auto w-full max-w-[560px] rounded-2xl bg-[#e8f6ff] p-3 shadow-sm lg:order-2">
+                            <img
+                                src="/images/hadir-login-illustration.png"
+                                alt="Siswa sedang belajar bersama"
+                                className="aspect-[4/3] w-full rounded-xl object-cover"
+                            />
+                        </div>
+                    </section>
+
+                    <footer className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col gap-2 border-t border-slate-100 pt-4 text-[11px] text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+                        <span>Versi 2.4.0 • SMK Telkom Purwokerto</span>
+                        <span>Portal Web &amp; Mobile Terintegrasi</span>
                     </footer>
-                </div>
-            </main>
+                </main>
+            ) : (
+                <main className="grid min-h-svh bg-white text-slate-900 lg:grid-cols-[minmax(0,0.42fr)_minmax(0,0.58fr)]">
+                    <PortalSidebar
+                        onBack={() =>
+                            setScreen(
+                                screen === 'student-type'
+                                    ? 'account-type'
+                                    : 'welcome',
+                            )
+                        }
+                        description="Siswa dapat mengakses absensi dan aktivitas belajar, sementara orang tua memantau kehadiran anak setiap hari."
+                        title="Satu Platform untuk Sekolah & Keluarga"
+                    />
+
+                    <section className="flex min-h-[580px] items-center justify-center px-5 py-10 sm:px-8 lg:min-h-svh lg:px-12 xl:px-16">
+                        <div className="w-full max-w-[620px]">
+                            <div className="mb-8">
+                                <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">
+                                    {screen === 'account-type'
+                                        ? 'Selamat Datang di HadirKu'
+                                        : 'Pilih Jenis Akun Siswa'}
+                                </h1>
+                                <p className="mt-2 text-sm leading-6 text-slate-500">
+                                    {screen === 'account-type'
+                                        ? 'Silakan pilih jenis akun yang akan digunakan untuk melanjutkan ke portal sekolah.'
+                                        : 'Pilih akses yang sesuai untuk melanjutkan ke portal sekolah.'}
+                                </p>
+                            </div>
+
+                            <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+                                {(screen === 'account-type'
+                                    ? accountOptions
+                                    : studentOptions
+                                ).map((option) => {
+                                    const selected =
+                                        screen === 'account-type'
+                                            ? accountType === option.value
+                                            : studentType === option.value;
+                                    return (
+                                        <button
+                                            key={option.value}
+                                            type="button"
+                                            aria-pressed={selected}
+                                            onClick={() => {
+                                                if (screen === 'account-type') {
+                                                    setAccountType(
+                                                        option.value as AccountType,
+                                                    );
+                                                } else {
+                                                    setStudentType(
+                                                        option.value as StudentType,
+                                                    );
+                                                }
+                                            }}
+                                            className={`group relative flex min-h-[218px] flex-col items-center rounded-2xl border px-4 py-5 text-center transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087fe8] sm:min-h-[235px] sm:px-5 ${
+                                                selected
+                                                    ? 'border-[#087fe8] bg-[#e8f6ff]'
+                                                    : 'border-[#e5e7eb] bg-white hover:border-[#9dd5ff]'
+                                            }`}
+                                        >
+                                            <span
+                                                aria-hidden="true"
+                                                className={`absolute top-3 right-3 flex size-4 items-center justify-center rounded-full border ${
+                                                    selected
+                                                        ? 'border-[#087fe8] bg-[#087fe8] text-white'
+                                                        : 'border-slate-200 bg-white'
+                                                }`}
+                                            >
+                                                {selected && (
+                                                    <Check className="size-3" />
+                                                )}
+                                            </span>
+                                            <span className="flex size-[76px] items-center justify-center overflow-hidden rounded-xl bg-[#f7fbff]">
+                                                <img
+                                                    src="/images/hadir-login-illustration.png"
+                                                    data-image-asset={
+                                                        option.imageAsset
+                                                    }
+                                                    alt={option.imageAlt}
+                                                    className="size-full object-contain"
+                                                />
+                                            </span>
+                                            <span
+                                                className={`mt-3 text-base font-semibold ${
+                                                    selected
+                                                        ? 'text-[#087fe8]'
+                                                        : 'text-slate-900'
+                                                }`}
+                                            >
+                                                {option.title}
+                                            </span>
+                                            <span className="mt-1 max-w-[260px] text-xs leading-5 text-slate-500">
+                                                {option.description}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
+                            {screen === 'account-type' &&
+                            accountType === 'teacher' ? (
+                                <Button
+                                    asChild
+                                    className="mt-4 h-11 w-full rounded-full bg-[#087fe8] text-sm text-white hover:bg-[#066dca] sm:mt-5"
+                                >
+                                    <Link
+                                        href={login({
+                                            query: { audience: 'teacher' },
+                                        })}
+                                    >
+                                        Lanjut
+                                        <ArrowRight className="ml-2 size-4" />
+                                    </Link>
+                                </Button>
+                            ) : screen === 'student-type' &&
+                              studentType !== null ? (
+                                <Button
+                                    asChild
+                                    className="mt-4 h-11 w-full rounded-full bg-[#087fe8] text-sm text-white hover:bg-[#066dca] sm:mt-5"
+                                >
+                                    <Link
+                                        href={
+                                            studentType === 'parent'
+                                                ? login({
+                                                      query: {
+                                                          audience: 'parent',
+                                                      },
+                                                  })
+                                                : login({
+                                                      query: {
+                                                          audience: 'student',
+                                                      },
+                                                  })
+                                        }
+                                    >
+                                        Lanjut
+                                        <ArrowRight className="ml-2 size-4" />
+                                    </Link>
+                                </Button>
+                            ) : (
+                                <Button
+                                    type="button"
+                                    disabled={
+                                        screen === 'account-type'
+                                            ? accountType === null
+                                            : studentType === null
+                                    }
+                                    onClick={continueFromAccountType}
+                                    className="mt-4 h-11 w-full rounded-full bg-[#087fe8] text-sm text-white hover:bg-[#066dca] disabled:bg-[#087fe8] disabled:opacity-50 sm:mt-5"
+                                >
+                                    Lanjut
+                                    <ArrowRight className="ml-2 size-4" />
+                                </Button>
+                            )}
+
+                            <p className="mt-3 text-center text-xs text-slate-500">
+                                Akun portal disediakan oleh sekolah.
+                            </p>
+                        </div>
+                    </section>
+                </main>
+            )}
         </>
     );
 }
 
-function RoleCard({
-    icon: Icon,
-    title,
+function Brand() {
+    return (
+        <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#087fe8]">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-[#087fe8] text-white">
+                <Check className="size-4" />
+            </span>
+            HadirKu
+        </span>
+    );
+}
+
+function PortalSidebar({
+    onBack,
     description,
-    onClick,
+    title,
 }: {
-    icon: LucideIcon;
-    title: string;
+    onBack: () => void;
     description: string;
-    onClick: () => void;
+    title: string;
 }) {
     return (
-        <button
-            type="button"
-            onClick={onClick}
-            className="group flex min-h-48 flex-col items-start rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#9dd5ff] hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087fe8] sm:p-6"
-        >
-            <span className="flex size-12 items-center justify-center rounded-2xl bg-[#e9f6ff] text-[#087fe8]">
-                <Icon className="size-6" />
-            </span>
-            <span className="mt-5 text-lg font-bold">{title}</span>
-            <span className="mt-2 text-sm leading-6 text-slate-500">
-                {description}
-            </span>
-            <span className="mt-auto flex items-center gap-2 pt-4 text-sm font-semibold text-[#087fe8]">
-                Lanjut{' '}
-                <ArrowRight className="size-4 transition group-hover:translate-x-1" />
-            </span>
-        </button>
+        <aside className="relative flex min-h-[420px] flex-col overflow-hidden bg-[#e8f6ff] px-5 py-6 sm:px-8 sm:py-8 lg:min-h-svh lg:px-10 lg:py-8">
+            <header className="flex items-center justify-between">
+                <button
+                    type="button"
+                    onClick={onBack}
+                    aria-label="Kembali"
+                    className="flex size-8 items-center justify-center rounded-full text-[#087fe8] hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087fe8]"
+                >
+                    <ArrowLeft className="size-4" />
+                </button>
+                <Brand />
+            </header>
+
+            <div className="mx-auto flex w-full max-w-[480px] flex-1 flex-col justify-center py-7">
+                <div className="overflow-hidden rounded-2xl border border-white bg-white p-2 shadow-sm">
+                    <img
+                        src="/images/hadir-login-illustration.png"
+                        alt="Siswa sedang belajar bersama"
+                        className="aspect-[4/3] w-full rounded-xl object-cover"
+                    />
+                </div>
+                <div className="mt-4 text-center">
+                    <h2 className="text-base font-semibold text-[#087fe8]">
+                        {title}
+                    </h2>
+                    <p className="mx-auto mt-1 max-w-[370px] text-xs leading-5 text-slate-500">
+                        {description}
+                    </p>
+                </div>
+            </div>
+
+            <footer className="text-[11px] leading-4 text-slate-500">
+                SMK Telkom Purwokerto • Tahun Ajaran 2026/2027
+            </footer>
+        </aside>
     );
 }

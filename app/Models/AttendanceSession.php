@@ -7,7 +7,22 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['team_id', 'school_class_id', 'created_by', 'starts_at', 'ends_at', 'status', 'qr_token_hash', 'qr_expires_at'])]
+#[Fillable([
+    'team_id',
+    'school_class_id',
+    'created_by',
+    'starts_at',
+    'ends_at',
+    'status',
+    'session_type',
+    'schedule_id',
+    'academic_year_id',
+    'semester_id',
+    'subject_id',
+    'closed_at',
+    'qr_token_hash',
+    'qr_expires_at',
+])]
 class AttendanceSession extends Model
 {
     protected function casts(): array
@@ -15,6 +30,7 @@ class AttendanceSession extends Model
         return [
             'starts_at' => 'immutable_datetime',
             'ends_at' => 'immutable_datetime',
+            'closed_at' => 'immutable_datetime',
             'qr_expires_at' => 'immutable_datetime',
         ];
     }
@@ -27,6 +43,26 @@ class AttendanceSession extends Model
     public function schoolClass(): BelongsTo
     {
         return $this->belongsTo(SchoolClass::class);
+    }
+
+    public function schedule(): BelongsTo
+    {
+        return $this->belongsTo(Schedule::class);
+    }
+
+    public function academicYear(): BelongsTo
+    {
+        return $this->belongsTo(AcademicYear::class);
+    }
+
+    public function semester(): BelongsTo
+    {
+        return $this->belongsTo(Semester::class);
+    }
+
+    public function subject(): BelongsTo
+    {
+        return $this->belongsTo(Subject::class);
     }
 
     public function creator(): BelongsTo

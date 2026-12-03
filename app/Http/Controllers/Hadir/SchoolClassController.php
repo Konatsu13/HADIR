@@ -19,6 +19,8 @@ class SchoolClassController extends Controller
     {
         Gate::authorize('viewAny', [SchoolClass::class, $currentTeam]);
 
+        $search = trim((string) $request->query('search', ''));
+
         $classes = SchoolClass::query()
             ->with(['homeroomTeacher:id,name', 'teachers:id,name'])
             ->withCount('students')
@@ -28,9 +30,19 @@ class SchoolClassController extends Controller
                     'teachers',
                     fn (Builder $teachers) => $teachers->whereKey($request->user()->id),
                 ))
+            ->when($search !== '', function (Builder $query) use ($search): void {
+                $pattern = '%'.mb_strtolower($search).'%';
+                $query->where(function (Builder $inner) use ($pattern): void {
+                    $inner->whereRaw('LOWER(name) LIKE ?', [$pattern])
+                        ->orWhereRaw('LOWER(grade) LIKE ?', [$pattern]);
+                });
+            })
+            ->when($request->has('is_active') && $request->query('is_active') !== '', function (Builder $query) use ($request): void {
+                $query->where('is_active', $request->boolean('is_active'));
+            })
             ->orderBy('grade')
             ->orderBy('name')
-            ->paginate(25);
+            ->paginate($request->integer('per_page', 50));
 
         return response()->json($classes);
     }

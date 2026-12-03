@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Enums\SchoolRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateInitialPasswordRequest;
 use App\Models\User;
@@ -30,12 +31,25 @@ class InitialPasswordController extends Controller
             'must_change_password' => false,
         ])->save();
 
-        if ($user->student()->exists()) {
+        $role = $user->resolveSchoolRole();
+
+        if ($role === SchoolRole::Student) {
             return redirect()->route('hadir.student.home')->with('status', 'Sandi berhasil diperbarui.');
         }
 
-        if ($user->currentTeam) {
-            return redirect()->route('dashboard', ['current_team' => $user->currentTeam->slug])
+        if ($role === SchoolRole::Parent) {
+            return redirect()->route('hadir.parent.home')->with('status', 'Sandi berhasil diperbarui.');
+        }
+
+        $team = $user->resolveSchoolTeam();
+
+        if (in_array($role, [SchoolRole::Admin, SchoolRole::Teacher], true) && $team !== null) {
+            return redirect()->route('hadir.workspace', ['current_team' => $team->slug])
+                ->with('status', 'Sandi berhasil diperbarui.');
+        }
+
+        if ($team !== null) {
+            return redirect()->route('dashboard', ['current_team' => $team->slug])
                 ->with('status', 'Sandi berhasil diperbarui.');
         }
 

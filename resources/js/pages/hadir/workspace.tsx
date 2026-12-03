@@ -1,82 +1,52 @@
 import { Head, router } from '@inertiajs/react';
 import {
+    BookOpen,
     ChartColumn,
     Check,
     ClipboardList,
-    LoaderCircle,
+    FileWarning,
+    History,
     Plus,
     QrCode,
     RefreshCw,
     School,
+    Search,
     Sparkles,
     Trash2,
     Users,
+    UsersRound,
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import AcademicManagementPanel from '@/components/hadir/academic-management-panel';
+import AiAssistantPanel from '@/components/hadir/ai-assistant-panel';
+import AppealsManagementPanel from '@/components/hadir/appeals-management-panel';
+import {
+    apiRequest,
+    formText,
+    type AcademicYear,
+    type AiConfig,
+    type AttendanceAppeal,
+    type AttendanceRosterRow,
+    type AttendanceSession,
+    type HadirNotificationItem,
+    type Member,
+    type Report,
+    type Schedule,
+    type SchoolClass,
+    type SchoolRole,
+    type Semester,
+    type SessionType,
+    type Student,
+    type Subject,
+    type TeamInfo,
+} from '@/components/hadir/hadir-api';
+import NotificationsPanel from '@/components/hadir/notifications-panel';
+import ParentManagementPanel from '@/components/hadir/parent-management-panel';
+import ReportsRaporPanel from '@/components/hadir/reports-rapor-panel';
+import StudentImportPanel from '@/components/hadir/student-import-panel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
-type SchoolRole = 'admin' | 'teacher' | 'student' | 'parent';
-type AttendanceStatus = 'hadir' | 'izin' | 'alpa';
-
-type TeamInfo = { id: number; name: string; slug: string };
-type Member = {
-    id: number;
-    name: string;
-    email: string;
-    school_role: SchoolRole;
-    school_role_label: string;
-};
-type SchoolClass = {
-    id: number;
-    name: string;
-    grade: string;
-    schedule: string | null;
-    is_active: boolean;
-    students_count: number;
-    teachers: { id: number; name: string }[];
-    homeroom_teacher: { id: number; name: string } | null;
-};
-type Student = {
-    id: number;
-    student_number: string;
-    name: string;
-    school_class_id: number | null;
-    user_id: number | null;
-    is_active: boolean;
-    school_class: { id: number; name: string } | null;
-};
-type AttendanceSession = {
-    id: number;
-    school_class_id: number;
-    starts_at: string;
-    ends_at: string;
-    status: 'open' | 'closed';
-    school_class: { id: number; name: string };
-    hadir_count: number;
-    izin_count: number;
-    alpa_count: number;
-};
-type AttendanceRecord = {
-    id: number;
-    status: AttendanceStatus;
-    late_minutes: number;
-    checked_in_at: string | null;
-    student: { id: number; student_number: string; name: string };
-};
-type Report = {
-    periode: { mulai: string; sampai: string };
-    jumlah_sesi: number;
-    total: {
-        hadir: number;
-        izin: number;
-        alpa: number;
-        terlambat: number;
-        catatan: number;
-        persentase_hadir: number;
-    };
-    per_kelas: { label: string; hadir: number; izin: number; alpa: number }[];
-};
 type Props = {
     team: TeamInfo;
     user: { id: number; name: string; role: SchoolRole; role_label: string };
@@ -84,9 +54,35 @@ type Props = {
     students: Student[];
     sessions: AttendanceSession[];
     members: Member[];
+    academicYears: AcademicYear[];
+    semesters: Semester[];
+    subjects: Subject[];
+    schedules: Schedule[];
+    appeals: AttendanceAppeal[];
+    notifications: HadirNotificationItem[];
+    unreadNotificationsCount: number;
+    metrics: {
+        activeStudents: number;
+        activeTeachers: number;
+        activeClasses: number;
+        pendingAppeals: number;
+    };
+    aiConfig: AiConfig;
     report: Report;
 };
+
 type ApiPage<T> = { data: T[] };
+
+type WorkspaceTab =
+    | 'ringkasan'
+    | 'kelas'
+    | 'siswa'
+    | 'akademik'
+    | 'orangtua'
+    | 'pengguna'
+    | 'banding'
+    | 'rekap'
+    | 'ai';
 
 const roleLabels: Record<SchoolRole, string> = {
     admin: 'Admin',
@@ -94,52 +90,6 @@ const roleLabels: Record<SchoolRole, string> = {
     student: 'Siswa',
     parent: 'Orang tua',
 };
-
-function csrfToken(): string {
-    return (
-        document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')
-            ?.content ?? ''
-    );
-}
-
-async function apiRequest<T>(
-    path: string,
-    method = 'GET',
-    body?: unknown,
-): Promise<T> {
-    const response = await fetch(path, {
-        method,
-        credentials: 'same-origin',
-        headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': csrfToken(),
-            'X-Requested-With': 'XMLHttpRequest',
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const payload = (await response.json().catch(() => ({}))) as {
-        message?: string;
-        errors?: Record<string, string[]>;
-    };
-
-    if (!response.ok) {
-        const firstError = payload.errors
-            ? Object.values(payload.errors)[0]?.[0]
-            : undefined;
-        throw new Error(
-            firstError ?? payload.message ?? 'Permintaan belum berhasil.',
-        );
-    }
-
-    return payload as T;
-}
-
-function formText(formData: FormData, key: string): string {
-    const value = formData.get(key);
-
-    return typeof value === 'string' ? value : '';
-}
 
 function localDateTime(date: Date): string {
     const localDate = new Date(
@@ -152,40 +102,67 @@ function localDateTime(date: Date): string {
 export default function HadirWorkspace(props: Props) {
     const base = `/${encodeURIComponent(props.team.slug)}/hadir/api`;
     const isAdmin = props.user.role === 'admin';
+
     const [classes, setClasses] = useState(props.classes);
     const [students, setStudents] = useState(props.students);
     const [sessions, setSessions] = useState(props.sessions);
     const [members, setMembers] = useState(props.members);
+    const [academicYears, setAcademicYears] = useState(props.academicYears);
+    const [semesters, setSemesters] = useState(props.semesters);
+    const [subjects, setSubjects] = useState(props.subjects);
+    const [schedules, setSchedules] = useState(props.schedules);
+    const [appeals, setAppeals] = useState(props.appeals);
     const [report, setReport] = useState(props.report);
-    const [tab, setTab] = useState<
-        'ringkasan' | 'kelas' | 'siswa' | 'pengguna' | 'rekap'
-    >('ringkasan');
+
+    const [tab, setTab] = useState<WorkspaceTab>('ringkasan');
     const [feedback, setFeedback] = useState('');
+    const [errorMessage, setErrorMessage] = useState('');
     const [busy, setBusy] = useState(false);
+
     const [classFormOpen, setClassFormOpen] = useState(false);
     const [editingClass, setEditingClass] = useState<SchoolClass | null>(null);
+    const [classSearch, setClassSearch] = useState('');
+
     const [studentFormOpen, setStudentFormOpen] = useState(false);
+    const [studentImportOpen, setStudentImportOpen] = useState(false);
     const [editingStudent, setEditingStudent] = useState<Student | null>(null);
-    const [qr, setQr] = useState<{ image: string; expiresAt: string } | null>(
-        null,
-    );
+    const [studentSearch, setStudentSearch] = useState('');
+    const [studentClassFilter, setStudentClassFilter] = useState('');
+
+    const [userSearch, setUserSearch] = useState('');
+    const [userRoleFilter, setUserRoleFilter] = useState('');
+    const [newUserRole, setNewUserRole] = useState<SchoolRole>('teacher');
+
+    const [qr, setQr] = useState<{
+        image: string;
+        expiresAt: string;
+        sessionType?: SessionType;
+    } | null>(null);
     const [expandedSession, setExpandedSession] = useState<number | null>(null);
-    const [sessionRecords, setSessionRecords] = useState<AttendanceRecord[]>(
+    const [sessionRoster, setSessionRoster] = useState<AttendanceRosterRow[]>(
         [],
     );
-    const [reportFrom, setReportFrom] = useState(report.periode.mulai);
-    const [reportTo, setReportTo] = useState(report.periode.sampai);
-    const [aiSummary, setAiSummary] = useState('');
-    const [newUserRole, setNewUserRole] = useState<SchoolRole>('student');
 
     useEffect(() => setClasses(props.classes), [props.classes]);
     useEffect(() => setStudents(props.students), [props.students]);
     useEffect(() => setSessions(props.sessions), [props.sessions]);
     useEffect(() => setMembers(props.members), [props.members]);
+    useEffect(
+        () => setAcademicYears(props.academicYears),
+        [props.academicYears],
+    );
+    useEffect(() => setSemesters(props.semesters), [props.semesters]);
+    useEffect(() => setSubjects(props.subjects), [props.subjects]);
+    useEffect(() => setSchedules(props.schedules), [props.schedules]);
+    useEffect(() => setAppeals(props.appeals), [props.appeals]);
     useEffect(() => setReport(props.report), [props.report]);
 
     const teachers = useMemo(
-        () => members.filter((member) => member.school_role === 'teacher'),
+        () =>
+            members.filter(
+                (member) =>
+                    member.school_role === 'teacher' && member.is_active,
+            ),
         [members],
     );
     const studentAccounts = useMemo(
@@ -193,24 +170,87 @@ export default function HadirWorkspace(props: Props) {
         [members],
     );
 
+    const filteredClasses = useMemo(() => {
+        const q = classSearch.trim().toLowerCase();
+        if (!q) return classes;
+
+        return classes.filter(
+            (c) =>
+                c.name.toLowerCase().includes(q) ||
+                c.grade.toLowerCase().includes(q),
+        );
+    }, [classes, classSearch]);
+
+    const filteredStudents = useMemo(() => {
+        const q = studentSearch.trim().toLowerCase();
+
+        return students.filter((s) => {
+            if (
+                studentClassFilter &&
+                String(s.school_class_id) !== studentClassFilter
+            ) {
+                return false;
+            }
+            if (!q) return true;
+
+            return (
+                s.name.toLowerCase().includes(q) ||
+                s.student_number.toLowerCase().includes(q)
+            );
+        });
+    }, [students, studentSearch, studentClassFilter]);
+
+    const filteredMembers = useMemo(() => {
+        const q = userSearch.trim().toLowerCase();
+
+        return members.filter((m) => {
+            if (userRoleFilter && m.school_role !== userRoleFilter) {
+                return false;
+            }
+            if (!q) return true;
+
+            return (
+                m.name.toLowerCase().includes(q) ||
+                m.email.toLowerCase().includes(q)
+            );
+        });
+    }, [members, userSearch, userRoleFilter]);
+
     async function refresh(): Promise<void> {
-        const [classPage, studentPage, memberPage, reportPage] =
-            await Promise.all([
-                apiRequest<ApiPage<SchoolClass>>(`${base}/classes`),
-                apiRequest<ApiPage<Student>>(`${base}/students`),
-                isAdmin
-                    ? apiRequest<ApiPage<Member>>(`${base}/users`)
-                    : Promise.resolve({ data: members }),
-                apiRequest<{ data: Report }>(
-                    `${base}/reports/attendance?from=${reportFrom}&to=${reportTo}`,
-                ),
-            ]);
+        const [
+            classPage,
+            studentPage,
+            memberPage,
+            yearPage,
+            semesterPage,
+            subjectPage,
+            schedulePage,
+            appealPage,
+        ] = await Promise.all([
+            apiRequest<ApiPage<SchoolClass>>(`${base}/classes`),
+            apiRequest<ApiPage<Student>>(`${base}/students`),
+            isAdmin
+                ? apiRequest<ApiPage<Member>>(`${base}/users`)
+                : Promise.resolve({ data: members }),
+            apiRequest<{ data: AcademicYear[] }>(`${base}/academic-years`),
+            apiRequest<{ data: Semester[] }>(`${base}/semesters`),
+            apiRequest<{ data: Subject[] }>(`${base}/subjects`),
+            apiRequest<{ data: Schedule[] }>(`${base}/schedules`),
+            apiRequest<{ data: AttendanceAppeal[] }>(`${base}/appeals`),
+        ]);
 
         setClasses(classPage.data);
         setStudents(studentPage.data);
         setMembers(memberPage.data);
-        setReport(reportPage.data);
-        router.reload({ only: ['sessions'] });
+        setAcademicYears(yearPage.data);
+        setSemesters(semesterPage.data);
+        setSubjects(subjectPage.data);
+        setSchedules(schedulePage.data);
+        setAppeals(appealPage.data);
+
+        router.reload({
+            only: ['sessions', 'report', 'metrics', 'notifications'],
+        });
     }
 
     async function runAction(
@@ -219,12 +259,15 @@ export default function HadirWorkspace(props: Props) {
     ): Promise<void> {
         setBusy(true);
         setFeedback('');
+        setErrorMessage('');
 
         try {
             await action();
-            setFeedback(successMessage);
+            if (successMessage) {
+                setFeedback(successMessage);
+            }
         } catch (error) {
-            setFeedback(
+            setErrorMessage(
                 error instanceof Error
                     ? error.message
                     : 'Permintaan belum berhasil.',
@@ -247,6 +290,7 @@ export default function HadirWorkspace(props: Props) {
             grade: formText(formData, 'grade').trim(),
             schedule: formText(formData, 'schedule').trim() || null,
             homeroom_teacher_id: homeroomTeacherId,
+            is_active: formData.get('is_active') !== 'off',
             teacher_ids: Array.from(
                 new Set([
                     ...teacherIds,
@@ -284,11 +328,14 @@ export default function HadirWorkspace(props: Props) {
     ): Promise<void> {
         event.preventDefault();
         const formData = new FormData(event.currentTarget);
+        const gender = formText(formData, 'gender').trim();
         const payload = {
             student_number: formText(formData, 'student_number').trim(),
             name: formText(formData, 'name').trim(),
+            gender: gender === 'L' || gender === 'P' ? gender : null,
             school_class_id: Number(formData.get('school_class_id')) || null,
             user_id: Number(formData.get('user_id')) || null,
+            is_active: formData.get('is_active') !== 'off',
         };
 
         await runAction(
@@ -321,16 +368,25 @@ export default function HadirWorkspace(props: Props) {
         event: FormEvent<HTMLFormElement>,
     ): Promise<void> {
         event.preventDefault();
-        const formData = new FormData(event.currentTarget);
+        const form = event.currentTarget;
+        const formData = new FormData(form);
+        const password = formText(formData, 'password').trim();
 
-        await runAction(async () => {
-            await apiRequest(`${base}/users`, 'POST', {
-                name: formText(formData, 'name').trim(),
-                email: formText(formData, 'email').trim(),
-                school_role: newUserRole,
-            });
-            await refresh();
-        }, 'Akun dibuat. Tautan pengaturan kata sandi dikirim melalui email.');
+        await runAction(
+            async () => {
+                await apiRequest(`${base}/users`, 'POST', {
+                    name: formText(formData, 'name').trim(),
+                    email: formText(formData, 'email').trim(),
+                    school_role: newUserRole,
+                    ...(password ? { password } : {}),
+                });
+                form.reset();
+                await refresh();
+            },
+            password
+                ? 'Akun dibuat dengan kata sandi awal (wajib diganti saat login pertama).'
+                : 'Akun dibuat. Tautan pengaturan kata sandi dikirim melalui email.',
+        );
     }
 
     async function changeUserRole(
@@ -345,6 +401,18 @@ export default function HadirWorkspace(props: Props) {
         }, `Peran ${member.name} diperbarui.`);
     }
 
+    async function toggleUserActive(member: Member): Promise<void> {
+        await runAction(
+            async () => {
+                await apiRequest(`${base}/users/${member.id}`, 'PATCH', {
+                    is_active: !member.is_active,
+                });
+                await refresh();
+            },
+            `Akun ${member.name} ${member.is_active ? 'dinonaktifkan' : 'diaktifkan'}.`,
+        );
+    }
+
     async function removeUser(member: Member): Promise<void> {
         if (!window.confirm(`Keluarkan ${member.name} dari sekolah ini?`))
             return;
@@ -355,9 +423,14 @@ export default function HadirWorkspace(props: Props) {
         }, 'Akun dikeluarkan dari sekolah.');
     }
 
-    async function createSession(schoolClass: SchoolClass): Promise<void> {
+    async function createSession(
+        schoolClass: SchoolClass,
+        sessionType: SessionType = 'arrival',
+        scheduleId?: number,
+    ): Promise<void> {
         const startsAt = new Date();
         const endsAt = new Date(startsAt.getTime() + 90 * 60 * 1000);
+        const label = sessionType === 'departure' ? 'Kepulangan' : 'Kedatangan';
 
         await runAction(async () => {
             const created = await apiRequest<{ data: AttendanceSession }>(
@@ -365,41 +438,81 @@ export default function HadirWorkspace(props: Props) {
                 'POST',
                 {
                     school_class_id: schoolClass.id,
+                    ...(scheduleId ? { schedule_id: scheduleId } : {}),
+                    session_type: sessionType,
                     starts_at: localDateTime(startsAt),
                     ends_at: localDateTime(endsAt),
                 },
             );
             const qrResponse = await apiRequest<{
-                data: { qr_code: string; expires_at: string };
+                data: {
+                    qr_code: string;
+                    expires_at: string;
+                    session_type?: SessionType;
+                };
             }>(`${base}/sessions/${created.data.id}/qr`, 'POST');
             setQr({
                 image: qrResponse.data.qr_code,
                 expiresAt: qrResponse.data.expires_at,
+                sessionType: qrResponse.data.session_type ?? sessionType,
             });
             await refresh();
-        }, `Sesi presensi ${schoolClass.name} dibuat.`);
+        }, `Sesi presensi ${label} ${schoolClass.name} dibuat.`);
+    }
+
+    async function createSessionFromSchedule(
+        schedule: Schedule,
+        sessionType: SessionType,
+    ): Promise<void> {
+        const schoolClass = classes.find(
+            (c) => c.id === schedule.school_class_id,
+        ) ?? {
+            id: schedule.school_class_id,
+            name: schedule.school_class?.name ?? 'Kelas',
+            grade: schedule.school_class?.grade ?? '',
+            schedule: null,
+            is_active: true,
+            students_count: 0,
+            teachers: [],
+            homeroom_teacher: null,
+        };
+
+        await createSession(schoolClass, sessionType, schedule.id);
     }
 
     async function rotateQr(session: AttendanceSession): Promise<void> {
         await runAction(async () => {
             const response = await apiRequest<{
-                data: { qr_code: string; expires_at: string };
+                data: {
+                    qr_code: string;
+                    expires_at: string;
+                    session_type?: SessionType;
+                };
             }>(`${base}/sessions/${session.id}/qr`, 'POST');
             setQr({
                 image: response.data.qr_code,
                 expiresAt: response.data.expires_at,
+                sessionType: response.data.session_type ?? session.session_type,
             });
         }, 'QR baru dibuat dan token sebelumnya dinonaktifkan.');
     }
 
     async function closeSession(session: AttendanceSession): Promise<void> {
         if (
-            !window.confirm(`Tutup sesi presensi ${session.school_class.name}?`)
+            !window.confirm(
+                `Tutup sesi presensi ${session.school_class.name}? Siswa yang belum absen akan ditandai Alpa.`,
+            )
         )
             return;
 
         await runAction(async () => {
             await apiRequest(`${base}/sessions/${session.id}/close`, 'POST');
+            if (expandedSession === session.id) {
+                const response = await apiRequest<{
+                    roster: AttendanceRosterRow[];
+                }>(`${base}/sessions/${session.id}`);
+                setSessionRoster(response.roster);
+            }
             await refresh();
         }, 'Sesi presensi ditutup.');
     }
@@ -413,71 +526,57 @@ export default function HadirWorkspace(props: Props) {
 
         await runAction(async () => {
             const response = await apiRequest<{
-                data: AttendanceSession & { records: AttendanceRecord[] };
+                roster: AttendanceRosterRow[];
             }>(`${base}/sessions/${sessionId}`);
-            setSessionRecords(response.data.records);
+            setSessionRoster(response.roster);
             setExpandedSession(sessionId);
         }, '');
     }
 
-    async function saveRecord(
+    async function saveRosterRecord(
         sessionId: number,
-        record: AttendanceRecord,
+        row: AttendanceRosterRow,
         event: FormEvent<HTMLFormElement>,
     ): Promise<void> {
         event.preventDefault();
         const formData = new FormData(event.currentTarget);
 
         await runAction(async () => {
-            await apiRequest(
-                `${base}/sessions/${sessionId}/records/${record.id}`,
-                'PATCH',
-                {
-                    status: formData.get('status'),
-                    reason: formData.get('reason'),
-                },
-            );
-            const response = await apiRequest<{
-                data: AttendanceSession & { records: AttendanceRecord[] };
-            }>(`${base}/sessions/${sessionId}`);
-            setSessionRecords(response.data.records);
-        }, 'Koreksi presensi tercatat di riwayat audit.');
-    }
-
-    async function loadReport(
-        event?: FormEvent<HTMLFormElement>,
-    ): Promise<void> {
-        event?.preventDefault();
-
-        await runAction(async () => {
-            const response = await apiRequest<{ data: Report }>(
-                `${base}/reports/attendance?from=${reportFrom}&to=${reportTo}`,
-            );
-            setReport(response.data);
-            setAiSummary('');
-        }, 'Rekap diperbarui.');
-    }
-
-    async function generateAiSummary(): Promise<void> {
-        await runAction(async () => {
-            const response = await apiRequest<{
-                data: { provider: string; model: string; summary: string };
-            }>(`${base}/reports/attendance/ai`, 'POST', {
-                from: reportFrom,
-                to: reportTo,
+            await apiRequest(`${base}/sessions/${sessionId}/records`, 'POST', {
+                student_id: row.student.id,
+                status: formData.get('status'),
+                reason: formData.get('reason'),
             });
-            setAiSummary(
-                `${response.data.provider} · ${response.data.model}\n\n${response.data.summary}`,
-            );
-        }, 'Ringkasan AI siap.');
+            const response = await apiRequest<{
+                roster: AttendanceRosterRow[];
+            }>(`${base}/sessions/${sessionId}`);
+            setSessionRoster(response.roster);
+            await refresh();
+        }, 'Catatan presensi tersimpan dan tercatat di riwayat audit.');
     }
+
+    const navItems = [
+        ['ringkasan', 'Ringkasan', ChartColumn],
+        ['kelas', 'Kelas', School],
+        ['siswa', 'Siswa', Users],
+        ['akademik', 'Akademik', BookOpen],
+        ...(isAdmin
+            ? ([
+                  ['orangtua', 'Orang Tua', UsersRound],
+                  ['pengguna', 'Pengguna', Users],
+              ] as const)
+            : []),
+        ['banding', `Banding (${props.metrics.pendingAppeals})`, FileWarning],
+        ['rekap', 'Rapor & Laporan', ChartColumn],
+        ['ai', 'AI Assistant', Sparkles],
+    ] as const;
 
     return (
         <>
             <Head title={`HADIR · ${props.team.name}`} />
             <main className="min-h-screen bg-[#f8f8fd] px-4 py-6 text-[#1b1b23] sm:px-8 lg:px-12">
                 <div className="mx-auto max-w-7xl">
-                    <header className="flex flex-col justify-between gap-5 rounded-3xl border border-[#f0eff6] bg-white p-5 sm:flex-row sm:items-center sm:p-7">
+                    <header className="flex flex-col justify-between gap-5 rounded-3xl border border-[#f0eff6] bg-white p-5 sm:flex-row sm:items-center sm:p-7 print:hidden">
                         <div>
                             <a
                                 className="text-sm font-bold tracking-wide text-[#0084ff]"
@@ -497,7 +596,7 @@ export default function HadirWorkspace(props: Props) {
                                 variant="outline"
                                 onClick={() => router.visit('/hadir')}
                             >
-                                Demo tampilan
+                                Portal Depan
                             </Button>
                             <Button
                                 variant="outline"
@@ -509,20 +608,10 @@ export default function HadirWorkspace(props: Props) {
                     </header>
 
                     <nav
-                        className="mt-5 flex gap-2 overflow-x-auto rounded-2xl border border-[#f0eff6] bg-white p-2"
+                        className="mt-5 flex gap-2 overflow-x-auto rounded-2xl border border-[#f0eff6] bg-white p-2 print:hidden"
                         aria-label="Menu sekolah"
                     >
-                        {(
-                            [
-                                ['ringkasan', 'Ringkasan', ChartColumn],
-                                ['kelas', 'Kelas', School],
-                                ['siswa', 'Siswa', Users],
-                                ...(isAdmin
-                                    ? [['pengguna', 'Pengguna', Users] as const]
-                                    : []),
-                                ['rekap', 'Rekap & AI', Sparkles],
-                            ] as const
-                        ).map(([key, label, Icon]) => (
+                        {navItems.map(([key, label, Icon]) => (
                             <button
                                 className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition ${tab === key ? 'bg-[#0084ff] text-white' : 'text-[#5e5d67] hover:bg-[#f8f8fd]'}`}
                                 key={key}
@@ -543,55 +632,62 @@ export default function HadirWorkspace(props: Props) {
                         </p>
                     )}
 
+                    {errorMessage && (
+                        <p
+                            className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+                            role="alert"
+                        >
+                            {errorMessage}
+                        </p>
+                    )}
+
                     {tab === 'ringkasan' && (
                         <section className="mt-5 space-y-5">
                             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                                 <Metric
                                     icon={Users}
                                     label="Siswa aktif"
-                                    value={String(
-                                        students.filter(
-                                            (student) => student.is_active,
-                                        ).length,
-                                    )}
+                                    value={String(props.metrics.activeStudents)}
+                                />
+                                <Metric
+                                    icon={UsersRound}
+                                    label="Guru aktif"
+                                    value={String(props.metrics.activeTeachers)}
                                 />
                                 <Metric
                                     icon={School}
-                                    label="Kelas"
-                                    value={String(
-                                        classes.filter(
-                                            (schoolClass) =>
-                                                schoolClass.is_active,
-                                        ).length,
-                                    )}
-                                />
-                                <Metric
-                                    icon={ClipboardList}
-                                    label="Sesi pekan ini"
-                                    value={String(report.jumlah_sesi)}
+                                    label="Kelas aktif"
+                                    value={String(props.metrics.activeClasses)}
                                 />
                                 <Metric
                                     icon={Check}
-                                    label="Kehadiran"
+                                    label="Kehadiran (7 hari)"
                                     value={`${report.total.persentase_hadir}%`}
                                 />
                             </div>
-                            <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+                            <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
                                 <section className="rounded-3xl border border-[#f0eff6] bg-white p-5 sm:p-6">
                                     <div className="flex items-center justify-between gap-3">
                                         <div>
                                             <h2 className="font-semibold">
-                                                Sesi presensi
+                                                Sesi presensi (Datang &amp;
+                                                Pulang)
                                             </h2>
                                             <p className="mt-1 text-sm text-[#5e5d67]">
-                                                Pantau sesi dan buat QR yang
-                                                berlaku sementara.
+                                                Pantau sesi, buat QR sementara,
+                                                catat manual, dan lihat audit
+                                                trail.
                                             </p>
                                         </div>
                                         <Button
                                             variant="outline"
                                             size="sm"
-                                            onClick={() => void refresh()}
+                                            onClick={() =>
+                                                void runAction(
+                                                    refresh,
+                                                    'Data disegarkan.',
+                                                )
+                                            }
                                             disabled={busy}
                                         >
                                             <RefreshCw className="size-4" />{' '}
@@ -601,48 +697,65 @@ export default function HadirWorkspace(props: Props) {
                                     <SessionList
                                         sessions={sessions}
                                         expandedSession={expandedSession}
-                                        records={sessionRecords}
+                                        roster={sessionRoster}
                                         busy={busy}
                                         onRotate={rotateQr}
                                         onClose={closeSession}
                                         onDetails={showRecords}
-                                        onSaveRecord={saveRecord}
+                                        onSaveRosterRecord={saveRosterRecord}
                                     />
                                 </section>
-                                <section className="rounded-3xl border border-[#f0eff6] bg-white p-5 sm:p-6">
-                                    <h2 className="font-semibold">
-                                        Rekap 7 hari terakhir
-                                    </h2>
-                                    <p className="mt-1 text-sm text-[#5e5d67]">
-                                        Berdasarkan catatan sesi di sekolah ini.
-                                    </p>
-                                    <div className="mt-5 grid grid-cols-2 gap-3">
-                                        <SmallCount
-                                            label="Hadir"
-                                            value={report.total.hadir}
-                                        />
-                                        <SmallCount
-                                            label="Izin"
-                                            value={report.total.izin}
-                                        />
-                                        <SmallCount
-                                            label="Alpa"
-                                            value={report.total.alpa}
-                                        />
-                                        <SmallCount
-                                            label="Terlambat"
-                                            value={report.total.terlambat}
-                                        />
-                                    </div>
-                                    <Button
-                                        className="mt-5 w-full"
-                                        variant="outline"
-                                        onClick={() => setTab('rekap')}
-                                    >
-                                        <ChartColumn className="size-4" /> Buka
-                                        rekap
-                                    </Button>
-                                </section>
+                                <div className="space-y-5">
+                                    <section className="rounded-3xl border border-[#f0eff6] bg-white p-5 sm:p-6">
+                                        <h2 className="font-semibold">
+                                            Rekap 7 hari terakhir
+                                        </h2>
+                                        <p className="mt-1 text-sm text-[#5e5d67]">
+                                            Dihitung dari {report.jumlah_sesi}{' '}
+                                            sesi aktual di database.
+                                        </p>
+                                        <div className="mt-5 grid grid-cols-2 gap-3">
+                                            <SmallCount
+                                                label="Hadir"
+                                                value={report.total.hadir}
+                                            />
+                                            <SmallCount
+                                                label="Izin"
+                                                value={report.total.izin}
+                                            />
+                                            <SmallCount
+                                                label="Alpa"
+                                                value={report.total.alpa}
+                                            />
+                                            <SmallCount
+                                                label="Terlambat"
+                                                value={report.total.terlambat}
+                                            />
+                                        </div>
+                                        <div className="mt-5 grid gap-2 sm:grid-cols-2">
+                                            <Button
+                                                variant="outline"
+                                                onClick={() => setTab('rekap')}
+                                            >
+                                                <ChartColumn className="size-4" />{' '}
+                                                Buka Rapor
+                                            </Button>
+                                            <Button
+                                                onClick={() => setTab('ai')}
+                                            >
+                                                <Sparkles className="size-4" />{' '}
+                                                Tanya AI
+                                            </Button>
+                                        </div>
+                                    </section>
+                                    <NotificationsPanel
+                                        baseUrl={base}
+                                        initialItems={props.notifications}
+                                        initialUnreadCount={
+                                            props.unreadNotificationsCount
+                                        }
+                                    />
+                                </div>
                             </div>
                         </section>
                     )}
@@ -652,7 +765,7 @@ export default function HadirWorkspace(props: Props) {
                             <SectionTitle
                                 icon={School}
                                 title="Data kelas"
-                                description="Kelola kelas dan penugasan guru."
+                                description="Kelola kelas, wali kelas, penugasan guru, dan buka sesi Datang/Pulang."
                             >
                                 {isAdmin && (
                                     <Button
@@ -666,8 +779,20 @@ export default function HadirWorkspace(props: Props) {
                                     </Button>
                                 )}
                             </SectionTitle>
+                            <div className="relative mt-4 max-w-xs">
+                                <Search className="pointer-events-none absolute top-3 left-3 size-4 text-[#5e5d67]" />
+                                <Input
+                                    className="pl-9"
+                                    placeholder="Cari nama atau tingkat kelas..."
+                                    value={classSearch}
+                                    onChange={(e) =>
+                                        setClassSearch(e.target.value)
+                                    }
+                                />
+                            </div>
                             {classFormOpen && isAdmin && (
                                 <form
+                                    key={editingClass?.id ?? 'new-class'}
                                     className="mt-5 grid gap-3 rounded-2xl bg-[#f8f8fd] p-4 sm:grid-cols-2"
                                     onSubmit={(event) => void saveClass(event)}
                                 >
@@ -687,7 +812,7 @@ export default function HadirWorkspace(props: Props) {
                                             placeholder="Contoh: Kelas 8"
                                         />
                                     </Field>
-                                    <Field label="Jadwal">
+                                    <Field label="Catatan Jadwal">
                                         <Input
                                             name="schedule"
                                             defaultValue={
@@ -740,7 +865,24 @@ export default function HadirWorkspace(props: Props) {
                                             ))}
                                         </select>
                                     </Field>
-                                    <div className="flex items-end gap-2">
+                                    <Field label="Status kelas">
+                                        <select
+                                            className="h-10 rounded-md border bg-white px-3 text-sm"
+                                            name="is_active"
+                                            defaultValue={
+                                                editingClass?.is_active ===
+                                                false
+                                                    ? 'off'
+                                                    : 'on'
+                                            }
+                                        >
+                                            <option value="on">Aktif</option>
+                                            <option value="off">
+                                                Nonaktif
+                                            </option>
+                                        </select>
+                                    </Field>
+                                    <div className="flex items-end gap-2 sm:col-span-2">
                                         <Button type="submit" disabled={busy}>
                                             <Check className="size-4" />
                                             Simpan
@@ -758,13 +900,13 @@ export default function HadirWorkspace(props: Props) {
                                 </form>
                             )}
                             <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                                {classes.length === 0 && (
+                                {filteredClasses.length === 0 && (
                                     <Empty>
-                                        No class data yet. Create one to get
-                                        started.
+                                        Belum ada data kelas. Tambahkan kelas
+                                        untuk memulai.
                                     </Empty>
                                 )}
-                                {classes.map((schoolClass) => (
+                                {filteredClasses.map((schoolClass) => (
                                     <article
                                         className="rounded-2xl border border-[#f0eff6] p-4"
                                         key={schoolClass.id}
@@ -805,12 +947,27 @@ export default function HadirWorkspace(props: Props) {
                                                 onClick={() =>
                                                     void createSession(
                                                         schoolClass,
+                                                        'arrival',
                                                     )
                                                 }
                                                 disabled={busy}
                                             >
                                                 <QrCode className="size-4" />
-                                                Buat sesi
+                                                Sesi Datang
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() =>
+                                                    void createSession(
+                                                        schoolClass,
+                                                        'departure',
+                                                    )
+                                                }
+                                                disabled={busy}
+                                            >
+                                                <QrCode className="size-4" />
+                                                Sesi Pulang
                                             </Button>
                                             {isAdmin && (
                                                 <Button
@@ -852,28 +1009,74 @@ export default function HadirWorkspace(props: Props) {
                             <SectionTitle
                                 icon={Users}
                                 title="Data siswa"
-                                description="Siswa hanya terlihat dalam sekolah dan kelas yang menjadi cakupan akses."
+                                description="Kelola siswa, penempatan kelas, status aktif, serta import massal CSV/XLSX."
                             >
                                 {isAdmin && (
-                                    <Button
-                                        onClick={() => {
-                                            setEditingStudent(null);
-                                            setStudentFormOpen(true);
-                                        }}
-                                    >
-                                        <Plus className="size-4" />
-                                        Tambah siswa
-                                    </Button>
+                                    <div className="flex flex-wrap gap-2">
+                                        <Button
+                                            variant="outline"
+                                            onClick={() =>
+                                                setStudentImportOpen(
+                                                    (open) => !open,
+                                                )
+                                            }
+                                        >
+                                            Import CSV/XLSX
+                                        </Button>
+                                        <Button
+                                            onClick={() => {
+                                                setEditingStudent(null);
+                                                setStudentFormOpen(true);
+                                            }}
+                                        >
+                                            <Plus className="size-4" />
+                                            Tambah siswa
+                                        </Button>
+                                    </div>
                                 )}
                             </SectionTitle>
+                            <div className="mt-4 flex flex-wrap gap-3">
+                                <div className="relative max-w-xs flex-1">
+                                    <Search className="pointer-events-none absolute top-3 left-3 size-4 text-[#5e5d67]" />
+                                    <Input
+                                        className="pl-9"
+                                        placeholder="Cari NIS atau nama siswa..."
+                                        value={studentSearch}
+                                        onChange={(e) =>
+                                            setStudentSearch(e.target.value)
+                                        }
+                                    />
+                                </div>
+                                <select
+                                    className="h-10 rounded-md border bg-white px-3 text-sm"
+                                    value={studentClassFilter}
+                                    onChange={(e) =>
+                                        setStudentClassFilter(e.target.value)
+                                    }
+                                >
+                                    <option value="">Semua kelas</option>
+                                    {classes.map((c) => (
+                                        <option key={c.id} value={c.id}>
+                                            {c.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                            {studentImportOpen && isAdmin && (
+                                <StudentImportPanel
+                                    baseUrl={base}
+                                    onImported={refresh}
+                                />
+                            )}
                             {studentFormOpen && isAdmin && (
                                 <form
+                                    key={editingStudent?.id ?? 'new-student'}
                                     className="mt-5 grid gap-3 rounded-2xl bg-[#f8f8fd] p-4 sm:grid-cols-2"
                                     onSubmit={(event) =>
                                         void saveStudent(event)
                                     }
                                 >
-                                    <Field label="Nomor induk">
+                                    <Field label="Nomor induk (NIS)">
                                         <Input
                                             name="student_number"
                                             required
@@ -888,6 +1091,21 @@ export default function HadirWorkspace(props: Props) {
                                             required
                                             defaultValue={editingStudent?.name}
                                         />
+                                    </Field>
+                                    <Field label="Jenis kelamin">
+                                        <select
+                                            className="h-10 rounded-md border bg-white px-3 text-sm"
+                                            name="gender"
+                                            defaultValue={
+                                                editingStudent?.gender ?? ''
+                                            }
+                                        >
+                                            <option value="">
+                                                Tidak ditentukan
+                                            </option>
+                                            <option value="L">Laki-laki</option>
+                                            <option value="P">Perempuan</option>
+                                        </select>
                                     </Field>
                                     <Field label="Kelas">
                                         <select
@@ -937,7 +1155,24 @@ export default function HadirWorkspace(props: Props) {
                                             )}
                                         </select>
                                     </Field>
-                                    <div className="flex items-end gap-2">
+                                    <Field label="Status siswa">
+                                        <select
+                                            className="h-10 rounded-md border bg-white px-3 text-sm"
+                                            name="is_active"
+                                            defaultValue={
+                                                editingStudent?.is_active ===
+                                                false
+                                                    ? 'off'
+                                                    : 'on'
+                                            }
+                                        >
+                                            <option value="on">Aktif</option>
+                                            <option value="off">
+                                                Nonaktif
+                                            </option>
+                                        </select>
+                                    </Field>
+                                    <div className="flex items-end gap-2 sm:col-span-2">
                                         <Button type="submit" disabled={busy}>
                                             Simpan
                                         </Button>
@@ -974,9 +1209,9 @@ export default function HadirWorkspace(props: Props) {
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-[#f0eff6]">
-                                        {students.map((student) => (
+                                        {filteredStudents.map((student) => (
                                             <tr key={student.id}>
-                                                <td className="px-4 py-3">
+                                                <td className="px-4 py-3 font-mono text-xs">
                                                     {student.student_number}
                                                 </td>
                                                 <td className="px-4 py-3 font-medium">
@@ -1029,13 +1264,14 @@ export default function HadirWorkspace(props: Props) {
                                                 )}
                                             </tr>
                                         ))}
-                                        {students.length === 0 && (
+                                        {filteredStudents.length === 0 && (
                                             <tr>
                                                 <td
                                                     className="px-4 py-8 text-center text-[#5e5d67]"
                                                     colSpan={isAdmin ? 6 : 5}
                                                 >
-                                                    Belum ada data siswa.
+                                                    Belum ada data siswa pada
+                                                    filter ini.
                                                 </td>
                                             </tr>
                                         )}
@@ -1045,15 +1281,44 @@ export default function HadirWorkspace(props: Props) {
                         </section>
                     )}
 
+                    {tab === 'akademik' && (
+                        <AcademicManagementPanel
+                            baseUrl={base}
+                            isAdmin={isAdmin}
+                            academicYears={academicYears}
+                            semesters={semesters}
+                            subjects={subjects}
+                            schedules={schedules}
+                            classes={classes}
+                            teachers={teachers}
+                            busy={busy}
+                            onRunAction={runAction}
+                            onRefresh={refresh}
+                            onCreateSessionFromSchedule={
+                                createSessionFromSchedule
+                            }
+                        />
+                    )}
+
+                    {tab === 'orangtua' && isAdmin && (
+                        <ParentManagementPanel
+                            baseUrl={base}
+                            students={students}
+                            busy={busy}
+                            onRunAction={runAction}
+                            onRefreshParentMembers={refresh}
+                        />
+                    )}
+
                     {tab === 'pengguna' && isAdmin && (
                         <section className="mt-5 space-y-5 rounded-3xl border border-[#f0eff6] bg-white p-5 sm:p-6">
                             <SectionTitle
                                 icon={Users}
                                 title="Pengguna sekolah"
-                                description="Akun baru mendapat tautan untuk mengatur kata sandi melalui email."
+                                description="Kelola akun Guru, Admin, Siswa, dan Orang Tua beserta status aktifnya."
                             />
                             <form
-                                className="grid gap-3 rounded-2xl bg-[#f8f8fd] p-4 sm:grid-cols-4"
+                                className="grid gap-3 rounded-2xl bg-[#f8f8fd] p-4 sm:grid-cols-2 lg:grid-cols-5"
                                 onSubmit={(event) => void createUser(event)}
                             >
                                 <Field label="Nama">
@@ -1085,6 +1350,14 @@ export default function HadirWorkspace(props: Props) {
                                         )}
                                     </select>
                                 </Field>
+                                <Field label="Kata sandi awal (opsional)">
+                                    <Input
+                                        name="password"
+                                        type="password"
+                                        minLength={8}
+                                        placeholder="Kosongkan untuk kirim email"
+                                    />
+                                </Field>
                                 <div className="flex items-end">
                                     <Button type="submit" disabled={busy}>
                                         <Plus className="size-4" />
@@ -1092,21 +1365,65 @@ export default function HadirWorkspace(props: Props) {
                                     </Button>
                                 </div>
                             </form>
+
+                            <div className="flex flex-wrap gap-3">
+                                <div className="relative max-w-xs flex-1">
+                                    <Search className="pointer-events-none absolute top-3 left-3 size-4 text-[#5e5d67]" />
+                                    <Input
+                                        className="pl-9"
+                                        placeholder="Cari nama atau email..."
+                                        value={userSearch}
+                                        onChange={(e) =>
+                                            setUserSearch(e.target.value)
+                                        }
+                                    />
+                                </div>
+                                <select
+                                    className="h-10 rounded-md border bg-white px-3 text-sm"
+                                    value={userRoleFilter}
+                                    onChange={(e) =>
+                                        setUserRoleFilter(e.target.value)
+                                    }
+                                >
+                                    <option value="">Semua peran</option>
+                                    {Object.entries(roleLabels).map(
+                                        ([value, label]) => (
+                                            <option key={value} value={value}>
+                                                {label}
+                                            </option>
+                                        ),
+                                    )}
+                                </select>
+                            </div>
+
                             <div className="divide-y divide-[#f0eff6]">
-                                {members.map((member) => (
+                                {filteredMembers.map((member) => (
                                     <div
                                         className="flex flex-wrap items-center justify-between gap-3 py-3"
                                         key={member.id}
                                     >
                                         <div>
-                                            <p className="font-medium">
-                                                {member.name}
-                                            </p>
+                                            <div className="flex items-center gap-2">
+                                                <p className="font-medium">
+                                                    {member.name}
+                                                </p>
+                                                <span
+                                                    className={`rounded-full px-2 py-0.5 text-[11px] ${
+                                                        member.is_active
+                                                            ? 'bg-emerald-50 text-emerald-700'
+                                                            : 'bg-slate-100 text-slate-600'
+                                                    }`}
+                                                >
+                                                    {member.is_active
+                                                        ? 'Aktif'
+                                                        : 'Nonaktif'}
+                                                </span>
+                                            </div>
                                             <p className="text-sm text-[#5e5d67]">
                                                 {member.email}
                                             </p>
                                         </div>
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex flex-wrap items-center gap-2">
                                             <select
                                                 aria-label={`Peran ${member.name}`}
                                                 className="h-9 rounded-md border bg-white px-2 text-sm"
@@ -1138,6 +1455,23 @@ export default function HadirWorkspace(props: Props) {
                                                 size="sm"
                                                 variant="outline"
                                                 onClick={() =>
+                                                    void toggleUserActive(
+                                                        member,
+                                                    )
+                                                }
+                                                disabled={
+                                                    member.id ===
+                                                        props.user.id || busy
+                                                }
+                                            >
+                                                {member.is_active
+                                                    ? 'Nonaktifkan'
+                                                    : 'Aktifkan'}
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() =>
                                                     void removeUser(member)
                                                 }
                                                 disabled={
@@ -1151,127 +1485,48 @@ export default function HadirWorkspace(props: Props) {
                                         </div>
                                     </div>
                                 ))}
-                            </div>
-                        </section>
-                    )}
-
-                    {tab === 'rekap' && (
-                        <section className="mt-5 grid gap-5 lg:grid-cols-[0.85fr_1.15fr]">
-                            <div className="rounded-3xl border border-[#f0eff6] bg-white p-5 sm:p-6">
-                                <SectionTitle
-                                    icon={ChartColumn}
-                                    title="Rekap presensi"
-                                    description="Pilih periode untuk melihat data yang tersimpan."
-                                />
-                                <form
-                                    className="mt-5 grid gap-3"
-                                    onSubmit={(event) => void loadReport(event)}
-                                >
-                                    <Field label="Mulai">
-                                        <Input
-                                            type="date"
-                                            value={reportFrom}
-                                            onChange={(event) =>
-                                                setReportFrom(
-                                                    event.target.value,
-                                                )
-                                            }
-                                            required
-                                        />
-                                    </Field>
-                                    <Field label="Sampai">
-                                        <Input
-                                            type="date"
-                                            value={reportTo}
-                                            onChange={(event) =>
-                                                setReportTo(event.target.value)
-                                            }
-                                            required
-                                        />
-                                    </Field>
-                                    <Button
-                                        type="submit"
-                                        variant="outline"
-                                        disabled={busy}
-                                    >
-                                        Tampilkan rekap
-                                    </Button>
-                                </form>
-                                <div className="mt-5 grid grid-cols-2 gap-3">
-                                    <SmallCount
-                                        label="Hadir"
-                                        value={report.total.hadir}
-                                    />
-                                    <SmallCount
-                                        label="Izin"
-                                        value={report.total.izin}
-                                    />
-                                    <SmallCount
-                                        label="Alpa"
-                                        value={report.total.alpa}
-                                    />
-                                    <SmallCount
-                                        label="Terlambat"
-                                        value={report.total.terlambat}
-                                    />
-                                </div>
-                                <p className="mt-4 text-sm text-[#5e5d67]">
-                                    {report.jumlah_sesi} sesi ·{' '}
-                                    {report.total.persentase_hadir}% hadir
-                                </p>
-                                <Button
-                                    className="mt-5 w-full"
-                                    onClick={() => void generateAiSummary()}
-                                    disabled={busy}
-                                >
-                                    {busy ? (
-                                        <LoaderCircle className="size-4 animate-spin" />
-                                    ) : (
-                                        <Sparkles className="size-4" />
-                                    )}
-                                    Buat ringkasan AI
-                                </Button>
-                                <p className="mt-2 text-xs text-[#5e5d67]">
-                                    AI menerima angka agregat tanpa nama siswa.
-                                </p>
-                            </div>
-                            <div className="rounded-3xl border border-[#f0eff6] bg-white p-5 sm:p-6">
-                                <h2 className="font-semibold">
-                                    Rekap per kelas
-                                </h2>
-                                <div className="mt-4 divide-y divide-[#f0eff6]">
-                                    {report.per_kelas.map((row) => (
-                                        <div
-                                            className="flex flex-wrap items-center justify-between gap-2 py-3"
-                                            key={row.label}
-                                        >
-                                            <p className="font-medium">
-                                                {row.label}
-                                            </p>
-                                            <p className="text-sm text-[#5e5d67]">
-                                                Hadir {row.hadir} · Izin{' '}
-                                                {row.izin} · Alpa {row.alpa}
-                                            </p>
-                                        </div>
-                                    ))}
-                                    {report.per_kelas.length === 0 && (
-                                        <Empty>
-                                            Belum ada catatan pada periode ini.
-                                        </Empty>
-                                    )}
-                                </div>
-                                {aiSummary && (
-                                    <div className="mt-5 rounded-2xl bg-[#e8f7ff] p-4 text-sm leading-6 whitespace-pre-wrap">
-                                        {aiSummary}
-                                    </div>
+                                {filteredMembers.length === 0 && (
+                                    <Empty>
+                                        Tidak ada akun yang sesuai filter.
+                                    </Empty>
                                 )}
                             </div>
                         </section>
                     )}
 
-                    <p className="mt-7 text-center text-xs text-[#5e5d67]">
-                        HADIR · Data presensi hanya dapat dibuka sesuai peran
-                        dan kelas.
+                    {tab === 'banding' && (
+                        <AppealsManagementPanel
+                            baseUrl={base}
+                            appeals={appeals}
+                            busy={busy}
+                            onRunAction={runAction}
+                            onRefresh={refresh}
+                        />
+                    )}
+
+                    {tab === 'rekap' && (
+                        <ReportsRaporPanel
+                            baseUrl={base}
+                            initialReport={report}
+                            academicYears={academicYears}
+                            semesters={semesters}
+                            classes={classes}
+                            students={students}
+                            busy={busy}
+                            onRunAction={runAction}
+                        />
+                    )}
+
+                    {tab === 'ai' && (
+                        <AiAssistantPanel
+                            baseUrl={base}
+                            aiConfig={props.aiConfig}
+                        />
+                    )}
+
+                    <p className="mt-7 text-center text-xs text-[#5e5d67] print:hidden">
+                        HADIR · Data presensi tersimpan di database dan hanya
+                        dapat dibuka sesuai peran dan kelas.
                     </p>
                 </div>
             </main>
@@ -1280,6 +1535,7 @@ export default function HadirWorkspace(props: Props) {
                 <QrDialog
                     image={qr.image}
                     expiresAt={qr.expiresAt}
+                    sessionType={qr.sessionType}
                     onClose={() => setQr(null)}
                 />
             )}
@@ -1363,26 +1619,30 @@ function Empty({ children }: { children: React.ReactNode }) {
 function SessionList({
     sessions,
     expandedSession,
-    records,
+    roster,
     busy,
     onRotate,
     onClose,
     onDetails,
-    onSaveRecord,
+    onSaveRosterRecord,
 }: {
     sessions: AttendanceSession[];
     expandedSession: number | null;
-    records: AttendanceRecord[];
+    roster: AttendanceRosterRow[];
     busy: boolean;
     onRotate: (session: AttendanceSession) => Promise<void>;
     onClose: (session: AttendanceSession) => Promise<void>;
     onDetails: (sessionId: number) => Promise<void>;
-    onSaveRecord: (
+    onSaveRosterRecord: (
         sessionId: number,
-        record: AttendanceRecord,
+        row: AttendanceRosterRow,
         event: FormEvent<HTMLFormElement>,
     ) => Promise<void>;
 }) {
+    const [openAuditForStudent, setOpenAuditForStudent] = useState<
+        number | null
+    >(null);
+
     return (
         <div className="mt-5 space-y-3">
             {sessions.map((session) => (
@@ -1392,9 +1652,19 @@ function SessionList({
                 >
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <h3 className="font-medium">
-                                {session.school_class.name}
-                            </h3>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="font-medium">
+                                    {session.school_class.name}
+                                    {session.subject
+                                        ? ` · ${session.subject.name}`
+                                        : ''}
+                                </h3>
+                                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                                    {session.session_type === 'departure'
+                                        ? 'Pulang'
+                                        : 'Datang'}
+                                </span>
+                            </div>
                             <p className="mt-1 text-xs text-[#5e5d67]">
                                 {new Date(session.starts_at).toLocaleString(
                                     'id-ID',
@@ -1417,7 +1687,7 @@ function SessionList({
                             disabled={busy}
                         >
                             <ClipboardList className="size-4" />
-                            Catatan siswa
+                            Daftar Siswa &amp; Koreksi
                         </Button>
                         {session.status === 'open' && (
                             <Button
@@ -1442,63 +1712,138 @@ function SessionList({
                     </div>
                     {expandedSession === session.id && (
                         <div className="mt-4 divide-y divide-[#f0eff6]">
-                            {records.map((record) => (
-                                <form
-                                    className="grid gap-2 py-3 sm:grid-cols-[1fr_140px_1fr_auto] sm:items-end"
-                                    key={record.id}
-                                    onSubmit={(event) =>
-                                        void onSaveRecord(
-                                            session.id,
-                                            record,
-                                            event,
-                                        )
-                                    }
-                                >
-                                    <div>
-                                        <p className="text-sm font-medium">
-                                            {record.student.name}
-                                        </p>
-                                        <p className="text-xs text-[#5e5d67]">
-                                            {record.student.student_number}
-                                            {record.late_minutes > 0
-                                                ? ` · Terlambat ${record.late_minutes} mnt`
-                                                : ''}
-                                        </p>
-                                    </div>
-                                    <label className="grid gap-1 text-xs text-[#5e5d67]">
-                                        Status
-                                        <select
-                                            className="h-9 rounded-md border bg-white px-2 text-sm text-[#1b1b23]"
-                                            name="status"
-                                            defaultValue={record.status}
+                            {roster.map((row) => {
+                                const edits = row.record?.edits ?? [];
+                                const currentStatus = row.record?.status;
+
+                                return (
+                                    <div key={row.student.id} className="py-3">
+                                        <form
+                                            className="grid gap-2 sm:grid-cols-[1fr_140px_1fr_auto] sm:items-end"
+                                            onSubmit={(event) =>
+                                                void onSaveRosterRecord(
+                                                    session.id,
+                                                    row,
+                                                    event,
+                                                )
+                                            }
                                         >
-                                            <option value="hadir">Hadir</option>
-                                            <option value="izin">Izin</option>
-                                            <option value="alpa">Alpa</option>
-                                        </select>
-                                    </label>
-                                    <label className="grid gap-1 text-xs text-[#5e5d67]">
-                                        Alasan koreksi
-                                        <input
-                                            className="h-9 rounded-md border px-2 text-sm text-[#1b1b23]"
-                                            name="reason"
-                                            required
-                                            minLength={5}
-                                            placeholder="Wajib untuk perubahan"
-                                        />
-                                    </label>
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        disabled={busy}
-                                    >
-                                        Simpan
-                                    </Button>
-                                </form>
-                            ))}
-                            {records.length === 0 && (
+                                            <div>
+                                                <p className="text-sm font-medium">
+                                                    {row.student.name}
+                                                </p>
+                                                <p className="text-xs text-[#5e5d67]">
+                                                    {row.student.student_number}
+                                                    {!currentStatus
+                                                        ? ' · Belum absen'
+                                                        : ''}
+                                                    {row.record &&
+                                                    row.record.late_minutes > 0
+                                                        ? ` · Terlambat ${row.record.late_minutes} mnt`
+                                                        : ''}
+                                                </p>
+                                            </div>
+                                            <label className="grid gap-1 text-xs text-[#5e5d67]">
+                                                Status
+                                                <select
+                                                    className="h-9 rounded-md border bg-white px-2 text-sm text-[#1b1b23]"
+                                                    name="status"
+                                                    defaultValue={
+                                                        currentStatus ?? 'hadir'
+                                                    }
+                                                >
+                                                    <option value="hadir">
+                                                        Hadir
+                                                    </option>
+                                                    <option value="izin">
+                                                        Izin
+                                                    </option>
+                                                    <option value="alpa">
+                                                        Alpa
+                                                    </option>
+                                                </select>
+                                            </label>
+                                            <label className="grid gap-1 text-xs text-[#5e5d67]">
+                                                Alasan catatan / koreksi
+                                                <input
+                                                    className="h-9 rounded-md border px-2 text-sm text-[#1b1b23]"
+                                                    name="reason"
+                                                    required
+                                                    minLength={5}
+                                                    placeholder="Wajib min. 5 karakter"
+                                                />
+                                            </label>
+                                            <div className="flex gap-1.5">
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    disabled={busy}
+                                                >
+                                                    Simpan
+                                                </Button>
+                                                {edits.length > 0 && (
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() =>
+                                                            setOpenAuditForStudent(
+                                                                (prev) =>
+                                                                    prev ===
+                                                                    row.student
+                                                                        .id
+                                                                        ? null
+                                                                        : row
+                                                                              .student
+                                                                              .id,
+                                                            )
+                                                        }
+                                                    >
+                                                        <History className="size-3.5" />
+                                                        {edits.length}
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        </form>
+                                        {openAuditForStudent ===
+                                            row.student.id &&
+                                            edits.length > 0 && (
+                                                <div className="mt-2 rounded-xl bg-[#f8f8fd] p-3 text-xs text-[#5e5d67]">
+                                                    <p className="font-semibold text-[#1b1b23]">
+                                                        Riwayat Audit Perubahan
+                                                    </p>
+                                                    <ul className="mt-1 space-y-1">
+                                                        {edits.map((edit) => (
+                                                            <li key={edit.id}>
+                                                                {
+                                                                    edit.before_status
+                                                                }{' '}
+                                                                →{' '}
+                                                                <strong>
+                                                                    {
+                                                                        edit.after_status
+                                                                    }
+                                                                </strong>{' '}
+                                                                oleh{' '}
+                                                                {edit.changed_by_name ??
+                                                                    'Staff'}{' '}
+                                                                · &ldquo;
+                                                                {edit.reason}
+                                                                &rdquo;{' '}
+                                                                {edit.created_at
+                                                                    ? `(${new Date(edit.created_at).toLocaleString('id-ID')})`
+                                                                    : ''}
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+                                                </div>
+                                            )}
+                                    </div>
+                                );
+                            })}
+                            {roster.length === 0 && (
                                 <Empty>
-                                    Belum ada siswa aktif di sesi ini.
+                                    Belum ada siswa aktif di kelas ini.
                                 </Empty>
                             )}
                         </div>
@@ -1507,7 +1852,8 @@ function SessionList({
             ))}
             {sessions.length === 0 && (
                 <Empty>
-                    Belum ada sesi presensi. Buat sesi dari kartu kelas.
+                    Belum ada sesi presensi. Buat sesi dari tab Kelas atau
+                    Jadwal.
                 </Empty>
             )}
         </div>
@@ -1517,10 +1863,12 @@ function SessionList({
 function QrDialog({
     image,
     expiresAt,
+    sessionType,
     onClose,
 }: {
     image: string;
     expiresAt: string;
+    sessionType?: SessionType;
     onClose: () => void;
 }) {
     return (
@@ -1538,7 +1886,8 @@ function QrDialog({
                 aria-labelledby="qr-title"
             >
                 <h2 className="text-lg font-semibold" id="qr-title">
-                    QR presensi
+                    QR presensi ·{' '}
+                    {sessionType === 'departure' ? 'Kepulangan' : 'Kedatangan'}
                 </h2>
                 <p className="mt-1 text-sm text-[#5e5d67]">
                     Token QR bersifat sementara dan akan kedaluwarsa.

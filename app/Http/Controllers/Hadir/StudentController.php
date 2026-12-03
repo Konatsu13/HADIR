@@ -18,6 +18,8 @@ class StudentController extends Controller
     {
         Gate::authorize('viewAny', [Student::class, $currentTeam]);
 
+        $search = trim((string) $request->query('search', ''));
+
         $students = Student::query()
             ->with('schoolClass:id,name,grade')
             ->where('team_id', $currentTeam->id)
@@ -26,8 +28,19 @@ class StudentController extends Controller
                     'schoolClass.teachers',
                     fn (Builder $teachers) => $teachers->whereKey($request->user()->id),
                 ))
+            ->when($search !== '', function (Builder $query) use ($search): void {
+                $pattern = '%'.mb_strtolower($search).'%';
+                $query->where(function (Builder $inner) use ($pattern): void {
+                    $inner->whereRaw('LOWER(name) LIKE ?', [$pattern])
+                        ->orWhereRaw('LOWER(student_number) LIKE ?', [$pattern]);
+                });
+            })
+            ->when($request->filled('school_class_id'), fn (Builder $query) => $query->where('school_class_id', $request->integer('school_class_id')))
+            ->when($request->has('is_active') && $request->query('is_active') !== '', function (Builder $query) use ($request): void {
+                $query->where('is_active', $request->boolean('is_active'));
+            })
             ->orderBy('name')
-            ->paginate(25);
+            ->paginate($request->integer('per_page', 100));
 
         return response()->json($students);
     }
@@ -82,6 +95,7 @@ class StudentController extends Controller
                 Rule::unique('students', 'student_number')->where('team_id', $team->id)->ignore($student?->id),
             ],
             'name' => [$student === null ? 'required' : 'sometimes', 'string', 'max:150'],
+            'gender' => ['nullable', 'string', 'in:L,P'],
             'school_class_id' => [
                 'nullable',
                 'integer',

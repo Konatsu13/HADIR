@@ -44,4 +44,9 @@ class SchoolClass extends Model
     {
         return $this->hasMany(AttendanceSession::class);
     }
+
+    public function schedules(): HasMany
+    {
+        return $this->hasMany(Schedule::class);
+    }
 }
