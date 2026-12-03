@@ -1,0 +1,60 @@
+-- Live RLS and grants audit, read from PostgreSQL catalogs on 2026-12-03.
+-- This file documents state and recommendations only; it creates no policy
+-- and must not be used as a production migration.
+
+-- Verified current state:
+--   * RLS is enabled on all 14 public tables.
+--   * FORCE ROW LEVEL SECURITY is disabled on all 14 tables.
+--   * There are zero policies on public tables.
+--   * Supabase advisor reports rls_enabled_no_policy for all 14 tables.
+--
+-- Current Laravel connection:
+--   * Laravel connects server-side with the postgres role.
+--   * That role owns all 14 tables and has BYPASSRLS=true.
+--   * The role has SELECT/INSERT/UPDATE/DELETE/TRUNCATE on all 14 tables.
+--   * Therefore RLS does not constrain Laravel queries; database row-level
+--     isolation depends on Laravel authorization and query scoping.
+--
+-- Supabase API roles on current tables:
+--   * anon and authenticated have zero table privileges.
+--   * service_role has MAINTAIN, REFERENCES, TRIGGER, and TRUNCATE on each
+--     table, but no SELECT/INSERT/UPDATE/DELETE. It has BYPASSRLS=true but
+--     cannot log in directly.
+--   * PUBLIC, anon, authenticated, and service_role have USAGE on public;
+--     only the schema owner can CREATE there.
+--   * public.set_updated_at() grants EXECUTE to PUBLIC.
+--
+-- Important default-privilege finding:
+--   pg_default_acl contains broader rights for future objects created by
+--   supabase_admin. Its default table ACL grants SELECT/INSERT/UPDATE/DELETE,
+--   TRUNCATE, REFERENCES, TRIGGER, and MAINTAIN to anon, authenticated, and
+--   service_role. PostgreSQL does not enable RLS automatically for a new
+--   table. Review/restrict these defaults and ensure every exposed table has
+--   RLS before it can be reached through the Data API.
+--
+-- Authentication architecture:
+--   * The Laravel application uses Fortify and the web/session guard, not
+--     Supabase Auth. Laravel sessions do not set auth.uid().
+--   * No browser-side Supabase database client was found in the repository.
+--   * Do not add auth.uid()-based policies or broad USING (true) policies
+--     until an actual trusted identity bridge and row scopes are designed.
+--
+-- Recommended follow-up (not applied):
+--   1. Replace the Laravel postgres credential with a dedicated database role
+--      limited to required operations. Do not use a superuser/owner credential
+--      for routine web requests.
+--   2. Decide whether Laravel remains the sole trusted server-side client.
+--      If it does, keep the Data API roles without table DML and enforce
+--      object/row authorization in Laravel. A BYPASSRLS app role means RLS is
+--      not a database safety boundary for that application.
+--   3. Review whether service_role needs TRUNCATE, REFERENCES, TRIGGER, and
+--      MAINTAIN on these tables; revoke only after dependency review and
+--      explicit approval.
+--   4. Review default ACLs for both postgres and supabase_admin so new public
+--      tables do not inherit unintended Data API privileges.
+--   5. If browser/direct API access is later required, design per-role
+--      SELECT/INSERT/UPDATE/DELETE policies for student, parent-child,
+--      teacher/class, and admin scopes; test each operation as the actual
+--      API role before granting access.
+--
+-- No policies, grants, or RLS settings were changed in the live database.

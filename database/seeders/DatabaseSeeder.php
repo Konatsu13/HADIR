@@ -11,6 +11,12 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(InitialStudentAccountsSeeder::class);
+        if (
+            app()->environment(['local', 'testing'])
+            && filter_var(env('HADIR_SEED_INITIAL_ACCOUNTS', false), FILTER_VALIDATE_BOOLEAN)
+        ) {
+            $this->call(InitialStudentAccountsSeeder::class);
+            $this->call(HadirXipplg4Seeder::class);
+        }
     }
 }

@@ -1,0 +1,82 @@
+-- Verified live foreign-key relationships in public schema (PostgreSQL 17.12).
+-- Every listed foreign key is validated. The SQL actions below are read from
+-- pg_constraint; this file is documentation, not a migration.
+
+-- Account and role profiles
+-- guru.id -> pengguna.id ON DELETE CASCADE
+--   Teacher details extend the shared account row; deleting the account
+--   cascades to its teacher profile.
+-- siswa.id -> pengguna.id ON DELETE CASCADE
+--   Student details extend the shared account row.
+-- orang_tua.id -> pengguna.id ON DELETE CASCADE
+--   Parent/guardian details extend the shared account row.
+
+-- School organization
+-- kelas.wali_kelas_id -> guru.id ON DELETE SET NULL
+--   Removing a teacher leaves the class intact and clears its homeroom teacher.
+-- siswa_kelas.siswa_id -> siswa.id ON DELETE CASCADE
+--   A placement belongs to one student.
+-- siswa_kelas.kelas_id -> kelas.id ON DELETE RESTRICT
+--   A class cannot be deleted while students are placed in it.
+-- siswa_kelas.tahun_ajaran_id -> tahun_ajaran.id ON DELETE RESTRICT
+--   An academic year cannot be deleted while placements reference it.
+-- UNIQUE (siswa_id, tahun_ajaran_id) prevents duplicate placement for a
+--   student in one academic year.
+
+-- Attendance
+-- sesi_absensi.guru_id -> guru.id ON DELETE RESTRICT
+-- sesi_absensi.kelas_id -> kelas.id ON DELETE RESTRICT
+-- sesi_absensi.tahun_ajaran_id -> tahun_ajaran.id ON DELETE RESTRICT
+--   Sessions retain their teacher, class, and academic-year references.
+-- qr_token.sesi_id -> sesi_absensi.id ON DELETE CASCADE
+--   Session QR tokens are removed with their session.
+-- absensi.sesi_id -> sesi_absensi.id ON DELETE CASCADE
+--   Attendance rows are removed with their session.
+-- absensi.siswa_id -> siswa.id ON DELETE RESTRICT
+--   A student with attendance history cannot be deleted directly.
+-- UNIQUE (sesi_id, siswa_id) prevents duplicate attendance per student/session.
+
+-- Parent notifications
+-- orang_tua_siswa.orang_tua_id -> orang_tua.id ON DELETE CASCADE
+-- orang_tua_siswa.siswa_id -> siswa.id ON DELETE CASCADE
+--   The join row is removed when either linked profile is deleted.
+-- UNIQUE (orang_tua_id, siswa_id) prevents duplicate parent/student links.
+-- notifikasi.orang_tua_id -> orang_tua.id ON DELETE CASCADE
+-- notifikasi.siswa_id -> siswa.id ON DELETE CASCADE
+-- notifikasi.absensi_id -> absensi.id ON DELETE SET NULL
+--   The notification remains if its related attendance row is removed.
+
+-- Leave and face enrollment
+-- izin.siswa_id -> siswa.id ON DELETE CASCADE
+--   Leave requests belong to a student.
+-- izin.disetujui_oleh -> pengguna.id ON DELETE SET NULL
+--   A leave request remains if its approving user is removed.
+-- face_profile.siswa_id -> siswa.id ON DELETE CASCADE
+--   Face enrollment belongs to a student.
+-- UNIQUE (face_profile.siswa_id) permits at most one face profile per student.
+
+-- Full FK column pairs, targets, and ON DELETE actions:
+-- absensi.sesi_id -> sesi_absensi.id CASCADE
+-- absensi.siswa_id -> siswa.id RESTRICT
+-- face_profile.siswa_id -> siswa.id CASCADE
+-- guru.id -> pengguna.id CASCADE
+-- izin.disetujui_oleh -> pengguna.id SET NULL
+-- izin.siswa_id -> siswa.id CASCADE
+-- kelas.wali_kelas_id -> guru.id SET NULL
+-- notifikasi.absensi_id -> absensi.id SET NULL
+-- notifikasi.orang_tua_id -> orang_tua.id CASCADE
+-- notifikasi.siswa_id -> siswa.id CASCADE
+-- orang_tua.id -> pengguna.id CASCADE
+-- orang_tua_siswa.orang_tua_id -> orang_tua.id CASCADE
+-- orang_tua_siswa.siswa_id -> siswa.id CASCADE
+-- qr_token.sesi_id -> sesi_absensi.id CASCADE
+-- sesi_absensi.guru_id -> guru.id RESTRICT
+-- sesi_absensi.kelas_id -> kelas.id RESTRICT
+-- sesi_absensi.tahun_ajaran_id -> tahun_ajaran.id RESTRICT
+-- siswa.id -> pengguna.id CASCADE
+-- siswa_kelas.kelas_id -> kelas.id RESTRICT
+-- siswa_kelas.siswa_id -> siswa.id CASCADE
+-- siswa_kelas.tahun_ajaran_id -> tahun_ajaran.id RESTRICT
+
+-- Laravel repository relationships remain a separate schema and do not map
+-- these UUID foreign keys to the local English-named tables automatically.

@@ -163,6 +163,37 @@ test('portal homes enforce backend role authorization across roles', function ()
     $this->actingAs($teacherUser)->get(route('hadir.parent.home'))->assertForbidden();
 });
 
+test('the dashboard route redirects each school role to its HADIR portal', function () {
+    [$admin, $adminTeam] = createPortalSchoolUser(SchoolRole::Admin);
+    [$teacher, $teacherTeam] = createPortalSchoolUser(SchoolRole::Teacher);
+    [$student, , $studentTeam] = createPortalStudent();
+    [$parent, $parentTeam] = createPortalSchoolUser(SchoolRole::Parent);
+
+    $studentTeam->memberships()->create([
+        'user_id' => $student->id,
+        'role' => TeamRole::Member,
+        'school_role' => SchoolRole::Student,
+        'is_active' => true,
+    ]);
+    $student->switchTeam($studentTeam);
+
+    $this->actingAs($admin)
+        ->get(route('dashboard', ['current_team' => $adminTeam->slug]))
+        ->assertRedirect(route('hadir.workspace', ['current_team' => $adminTeam->slug]));
+
+    $this->actingAs($teacher)
+        ->get(route('dashboard', ['current_team' => $teacherTeam->slug]))
+        ->assertRedirect(route('hadir.workspace', ['current_team' => $teacherTeam->slug]));
+
+    $this->actingAs($student)
+        ->get(route('dashboard', ['current_team' => $studentTeam->slug]))
+        ->assertRedirect(route('hadir.student.home'));
+
+    $this->actingAs($parent)
+        ->get(route('dashboard', ['current_team' => $parentTeam->slug]))
+        ->assertRedirect(route('hadir.parent.home'));
+});
+
 test('first-login password change redirects each role to its portal', function () {
     [$parent] = createPortalSchoolUser(SchoolRole::Parent, ['must_change_password' => true]);
     [$teacher, $teacherTeam] = createPortalSchoolUser(SchoolRole::Teacher, ['must_change_password' => true]);

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, Check, IdCard, LockKeyhole } from 'lucide-react';
 import InputError from '@/components/input-error';
@@ -62,7 +63,15 @@ export default function Login({
         audienceParameter === 'teacher'
             ? audienceParameter
             : 'general';
-    const copy = audienceCopy[audience];
+    const hasStudentParentSelection =
+        audience === 'student' || audience === 'parent';
+    const [selectedAudience, setSelectedAudience] = useState<LoginAudience>(
+        audience === 'parent' ? 'parent' : 'student',
+    );
+    const loginAudience = hasStudentParentSelection
+        ? selectedAudience
+        : audience;
+    const copy = audienceCopy[loginAudience];
 
     return (
         <>
@@ -136,8 +145,67 @@ export default function Login({
                                     <input
                                         type="hidden"
                                         name="audience"
-                                        value={audience}
+                                        value={loginAudience}
                                     />
+                                    {hasStudentParentSelection && (
+                                        <fieldset className="grid gap-2">
+                                            <legend className="text-xs font-medium text-slate-700">
+                                                Masuk sebagai
+                                            </legend>
+                                            <div className="grid grid-cols-2 gap-3">
+                                                <label
+                                                    className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border px-3 py-2 text-xs font-medium whitespace-nowrap transition focus-within:ring-2 focus-within:ring-[#087fe8]/30 sm:text-sm ${
+                                                        selectedAudience ===
+                                                        'student'
+                                                            ? 'border-[#087fe8] bg-[#e8f6ff] text-[#087fe8]'
+                                                            : 'border-[#e7e9f1] bg-white text-slate-600 hover:bg-[#f7fbff]'
+                                                    }`}
+                                                >
+                                                    <input
+                                                        type="radio"
+                                                        name="audience-choice"
+                                                        value="student"
+                                                        checked={
+                                                            selectedAudience ===
+                                                            'student'
+                                                        }
+                                                        onChange={() =>
+                                                            setSelectedAudience(
+                                                                'student',
+                                                            )
+                                                        }
+                                                        className="size-4 accent-[#087fe8]"
+                                                    />
+                                                    <span>Siswa</span>
+                                                </label>
+                                                <label
+                                                    className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border px-3 py-2 text-xs font-medium whitespace-nowrap transition focus-within:ring-2 focus-within:ring-[#087fe8]/30 sm:text-sm ${
+                                                        selectedAudience ===
+                                                        'parent'
+                                                            ? 'border-[#087fe8] bg-[#e8f6ff] text-[#087fe8]'
+                                                            : 'border-[#e7e9f1] bg-white text-slate-600 hover:bg-[#f7fbff]'
+                                                    }`}
+                                                >
+                                                    <input
+                                                        type="radio"
+                                                        name="audience-choice"
+                                                        value="parent"
+                                                        checked={
+                                                            selectedAudience ===
+                                                            'parent'
+                                                        }
+                                                        onChange={() =>
+                                                            setSelectedAudience(
+                                                                'parent',
+                                                            )
+                                                        }
+                                                        className="size-4 accent-[#087fe8]"
+                                                    />
+                                                    <span>Orang tua/wali</span>
+                                                </label>
+                                            </div>
+                                        </fieldset>
+                                    )}
                                     <div className="grid gap-2">
                                         <div className="grid gap-1">
                                             <Label

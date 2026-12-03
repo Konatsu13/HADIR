@@ -6,6 +6,7 @@
         "build": "vp build",
         "build:ssr": "vp build && vp build --ssr",
         "dev": "vp dev",
+        "dev:full": "concurrently -k -n laravel,vite -c green,cyan \"php artisan serve --host=127.0.0.1 --port=8000\" \"npm run dev\"",
         "check": "vp check",
         "check:fix": "vp check --fix",
         "types:check": "tsc --noEmit"

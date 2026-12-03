@@ -1,0 +1,13 @@
+-- HADIR development seed file
+--
+-- Intentionally contains no INSERT statements. The supplied project is a
+-- real school database; no fake or copied student, teacher, parent, or
+-- attendance data is safe to apply to production.
+--
+-- For local fixtures, prefer isolated Laravel tests/factories against the
+-- in-memory SQLite database configured in phpunit.xml. The Laravel database
+-- seeders target the separate English-named Laravel schema and are not a
+-- Supabase seed package.
+--
+-- Do not run the existing schedule seeder against production: it force-deletes
+-- schedules for the target team before re-creating them.

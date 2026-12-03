@@ -10,6 +10,7 @@ import PwaControls from '@/components/pwa-controls';
 const appName = import.meta.env.VITE_APP_NAME || 'HADIR';
 
 void createInertiaApp({
+    pages: './pages',
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {

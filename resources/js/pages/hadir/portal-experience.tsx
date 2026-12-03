@@ -5,8 +5,7 @@ import { Button } from '@/components/ui/button';
 import { login } from '@/routes';
 
 type AccountType = 'student' | 'teacher';
-type StudentType = 'student' | 'parent';
-type PortalScreen = 'welcome' | 'account-type' | 'student-type';
+type PortalScreen = 'welcome' | 'account-type';
 
 type Props = {
     currentTeamSlug?: string;
@@ -21,10 +20,10 @@ const accountOptions: {
 }[] = [
     {
         description:
-            'Akses absensi, jadwal kelas, dan informasi belajar siswa.',
+            'Masuk sebagai siswa atau orang tua/wali untuk melihat absensi dan informasi belajar.',
         imageAsset: '/images/hadir-login-siswa.png',
         imageAlt: 'Ilustrasi siswa',
-        title: 'Login sebagai Siswa',
+        title: 'Siswa / Orang Tua-Wali',
         value: 'student',
     },
     {
@@ -37,45 +36,11 @@ const accountOptions: {
     },
 ];
 
-const studentOptions: {
-    description: string;
-    imageAsset: string;
-    imageAlt: string;
-    title: string;
-    value: StudentType;
-}[] = [
-    {
-        description: 'Pantau kehadiran dan informasi belajar menggunakan NIS.',
-        imageAsset: '/images/hadir-login-siswa.png',
-        imageAlt: 'Ilustrasi murid',
-        title: 'Murid',
-        value: 'student',
-    },
-    {
-        description:
-            'Pantau kehadiran dan aktivitas belajar anak melalui akun sekolah.',
-        imageAsset: '/images/hadir-login-orang-tua.png',
-        imageAlt: 'Ilustrasi orang tua',
-        title: 'Orang Tua/Wali',
-        value: 'parent',
-    },
-];
-
 export default function HadirPortalExperience({ currentTeamSlug }: Props) {
     const [screen, setScreen] = useState<PortalScreen>('welcome');
     const [accountType, setAccountType] = useState<AccountType | null>(
         'student',
     );
-    const [studentType, setStudentType] = useState<StudentType | null>(
-        'student',
-    );
-
-    function continueFromAccountType(): void {
-        if (accountType === 'student') {
-            setStudentType('student');
-            setScreen('student-type');
-        }
-    }
 
     return (
         <>
@@ -141,7 +106,11 @@ export default function HadirPortalExperience({ currentTeamSlug }: Props) {
                                     variant="secondary"
                                     className="h-11 rounded-full bg-[#e8f6ff] px-6 text-sm text-slate-800 hover:bg-[#d9efff]"
                                 >
-                                    <Link href={login()}>
+                                    <Link
+                                        href={login({
+                                            query: { audience: 'student' },
+                                        })}
+                                    >
                                         Masuk Langsung
                                         <LogIn className="ml-2 size-4" />
                                     </Link>
@@ -166,13 +135,7 @@ export default function HadirPortalExperience({ currentTeamSlug }: Props) {
             ) : (
                 <main className="grid min-h-svh bg-white text-slate-900 lg:grid-cols-[minmax(0,0.42fr)_minmax(0,0.58fr)]">
                     <PortalSidebar
-                        onBack={() =>
-                            setScreen(
-                                screen === 'student-type'
-                                    ? 'account-type'
-                                    : 'welcome',
-                            )
-                        }
+                        onBack={() => setScreen('welcome')}
                         description="Siswa dapat mengakses absensi dan aktivitas belajar, sementara orang tua memantau kehadiran anak setiap hari."
                         title="Satu Platform untuk Sekolah & Keluarga"
                     />
@@ -181,41 +144,24 @@ export default function HadirPortalExperience({ currentTeamSlug }: Props) {
                         <div className="w-full max-w-[620px]">
                             <div className="mb-8">
                                 <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">
-                                    {screen === 'account-type'
-                                        ? 'Selamat Datang di HadirKu'
-                                        : 'Pilih Jenis Akun Siswa'}
+                                    Selamat Datang di HadirKu
                                 </h1>
                                 <p className="mt-2 text-sm leading-6 text-slate-500">
-                                    {screen === 'account-type'
-                                        ? 'Silakan pilih jenis akun yang akan digunakan untuk melanjutkan ke portal sekolah.'
-                                        : 'Pilih akses yang sesuai untuk melanjutkan ke portal sekolah.'}
+                                    Silakan pilih jenis akun yang akan digunakan untuk melanjutkan ke portal sekolah.
                                 </p>
                             </div>
 
                             <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-                                {(screen === 'account-type'
-                                    ? accountOptions
-                                    : studentOptions
-                                ).map((option) => {
+                                {accountOptions.map((option) => {
                                     const selected =
-                                        screen === 'account-type'
-                                            ? accountType === option.value
-                                            : studentType === option.value;
+                                        accountType === option.value;
                                     return (
                                         <button
                                             key={option.value}
                                             type="button"
                                             aria-pressed={selected}
                                             onClick={() => {
-                                                if (screen === 'account-type') {
-                                                    setAccountType(
-                                                        option.value as AccountType,
-                                                    );
-                                                } else {
-                                                    setStudentType(
-                                                        option.value as StudentType,
-                                                    );
-                                                }
+                                                setAccountType(option.value);
                                             }}
                                             className={`group relative flex min-h-[218px] flex-col items-center rounded-2xl border px-4 py-5 text-center transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087fe8] sm:min-h-[235px] sm:px-5 ${
                                                 selected
@@ -262,61 +208,23 @@ export default function HadirPortalExperience({ currentTeamSlug }: Props) {
                                 })}
                             </div>
 
-                            {screen === 'account-type' &&
-                            accountType === 'teacher' ? (
+                            {accountType !== null ? (
                                 <Button
                                     asChild
                                     className="mt-4 h-11 w-full rounded-full bg-[#087fe8] text-sm text-white hover:bg-[#066dca] sm:mt-5"
                                 >
                                     <Link
                                         href={login({
-                                            query: { audience: 'teacher' },
+                                            query: {
+                                                audience: accountType,
+                                            },
                                         })}
                                     >
                                         Lanjut
                                         <ArrowRight className="ml-2 size-4" />
                                     </Link>
                                 </Button>
-                            ) : screen === 'student-type' &&
-                              studentType !== null ? (
-                                <Button
-                                    asChild
-                                    className="mt-4 h-11 w-full rounded-full bg-[#087fe8] text-sm text-white hover:bg-[#066dca] sm:mt-5"
-                                >
-                                    <Link
-                                        href={
-                                            studentType === 'parent'
-                                                ? login({
-                                                      query: {
-                                                          audience: 'parent',
-                                                      },
-                                                  })
-                                                : login({
-                                                      query: {
-                                                          audience: 'student',
-                                                      },
-                                                  })
-                                        }
-                                    >
-                                        Lanjut
-                                        <ArrowRight className="ml-2 size-4" />
-                                    </Link>
-                                </Button>
-                            ) : (
-                                <Button
-                                    type="button"
-                                    disabled={
-                                        screen === 'account-type'
-                                            ? accountType === null
-                                            : studentType === null
-                                    }
-                                    onClick={continueFromAccountType}
-                                    className="mt-4 h-11 w-full rounded-full bg-[#087fe8] text-sm text-white hover:bg-[#066dca] disabled:bg-[#087fe8] disabled:opacity-50 sm:mt-5"
-                                >
-                                    Lanjut
-                                    <ArrowRight className="ml-2 size-4" />
-                                </Button>
-                            )}
+                            ) : null}
 
                             <p className="mt-3 text-center text-xs text-slate-500">
                                 Akun portal disediakan oleh sekolah.
